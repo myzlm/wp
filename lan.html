@@ -296,7 +296,8 @@ async function loadTransfer(code){
     $('#fName').textContent = t.name;
     $('#fSize').textContent = fmtSize(t.size);
     $('#fCode').textContent = t.code;
-    $('#fIco').textContent = /zip|rar|7z|tar/i.test(t.name) ? '🗜️' : '📄';
+    // Windows 的 Segoe UI Emoji 缺 🗜️(U+1F5DC) 字形，会渲染成豆腐块，用 📦 更稳
+    $('#fIco').textContent = /zip|rar|7z|tar/i.test(t.name) ? '📦' : '📄';
     if(t.status !== 'done'){
       showMsg($('#dlMsg'), '文件尚未上传完成，请稍候');
       $('#dlBtn').disabled = true;
