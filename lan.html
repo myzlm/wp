@@ -1,0 +1,382 @@
+<!DOCTYPE html>
+<html lang="zh-CN" data-theme="light">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a2e">
+<title>局域网传输 · 墨韵科技</title>
+<style>
+  :root{
+    --bg:#f5f6fa; --card:#ffffff; --fg:#1a1a2e; --fg2:#6b7280;
+    --line:#e5e7eb; --accent:#4f46e5; --accent2:#6366f1;
+    --ok:#059669; --err:#dc2626; --warn:#d97706;
+    --radius:14px;
+  }
+  html[data-theme="dark"]{
+    --bg:#0f1117; --card:#181b24; --fg:#e8eaf0; --fg2:#9aa3b2;
+    --line:#272c38; --accent:#818cf8; --accent2:#6366f1;
+    --ok:#34d399; --err:#f87171; --warn:#fbbf24;
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh; display:flex; flex-direction:column;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap{max-width:520px;width:100%;margin:0 auto;padding:20px 16px 40px;flex:1}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+  .seal{
+    width:44px;height:44px;border-radius:12px;flex:none;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#fff;display:flex;align-items:center;justify-content:center;
+    font-size:22px;font-weight:700;box-shadow:0 4px 14px rgba(79,70,229,.28);
+  }
+  .brand h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.5px}
+  .brand p{margin:2px 0 0;font-size:12px;color:var(--fg2)}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:20px;margin-bottom:16px;box-shadow:0 2px 10px rgba(0,0,0,.04);
+  }
+  .card h2{margin:0 0 6px;font-size:16px;font-weight:650;display:flex;align-items:center;gap:8px}
+  .card .sub{margin:0 0 16px;font-size:13px;color:var(--fg2);line-height:1.6}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px;color:var(--fg)}
+  .input{
+    width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;
+    background:var(--bg);color:var(--fg);font-size:16px;font-family:inherit;
+    outline:none;transition:border-color .15s,box-shadow .15s;
+  }
+  .input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.12)}
+  .btn{
+    width:100%;padding:13px 16px;border:none;border-radius:10px;cursor:pointer;
+    background:var(--accent);color:#fff;font-size:15px;font-weight:650;font-family:inherit;
+    transition:transform .12s,opacity .15s,background .15s;
+  }
+  .btn:active{transform:scale(.985)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn.ghost{background:transparent;color:var(--fg2);border:1px solid var(--line)}
+  .btn.ok{background:var(--ok)}
+  .msg{padding:10px 13px;border-radius:9px;font-size:13px;margin-bottom:14px;line-height:1.5}
+  .msg.err{background:rgba(220,38,38,.1);color:var(--err);border:1px solid rgba(220,38,38,.2)}
+  .msg.ok{background:rgba(5,150,105,.1);color:var(--ok);border:1px solid rgba(5,150,105,.2)}
+  .hidden{display:none !important}
+  /* 传输码输入：6 位大格子 */
+  .code-box{display:flex;gap:8px;justify-content:center;margin:4px 0 18px}
+  .code-box input{
+    width:100%;max-width:52px;height:60px;text-align:center;font-size:26px;font-weight:700;
+    border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;outline:none;
+    transition:border-color .15s,box-shadow .15s;
+  }
+  .code-box input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.12)}
+  /* 文件信息 */
+  .file{
+    display:flex;align-items:center;gap:14px;padding:16px;border-radius:12px;
+    background:var(--bg);border:1px solid var(--line);margin-bottom:16px;
+  }
+  .file .ico{font-size:34px;line-height:1;flex:none}
+  .file .meta{min-width:0;flex:1}
+  .file .nm{font-size:15px;font-weight:650;word-break:break-all;line-height:1.35}
+  .file .sz{font-size:12px;color:var(--fg2);margin-top:3px}
+  .kv{display:flex;justify-content:space-between;padding:9px 0;font-size:13px;border-bottom:1px dashed var(--line)}
+  .kv:last-child{border-bottom:none}
+  .kv .k{color:var(--fg2)}
+  .kv .v{font-weight:600;font-family:ui-monospace,SFMono-Regular,Menlo,monospace}
+  .tip{
+    font-size:12px;color:var(--fg2);line-height:1.7;margin-top:14px;
+    padding:12px 14px;background:var(--bg);border-radius:9px;border:1px solid var(--line);
+  }
+  .tip b{color:var(--fg)}
+  .foot{text-align:center;font-size:11px;color:var(--fg2);margin-top:20px}
+  .spin{
+    display:inline-block;width:15px;height:15px;border:2px solid rgba(255,255,255,.35);
+    border-top-color:#fff;border-radius:50%;animation:sp .7s linear infinite;vertical-align:-2px;
+  }
+  @keyframes sp{to{transform:rotate(360deg)}}
+  .bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:10px 0}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s;border-radius:99px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="brand">
+    <div class="seal">墨</div>
+    <div>
+      <h1>局域网传输</h1>
+      <p>墨韵科技 · 同一网络内直连传输</p>
+    </div>
+  </div>
+
+  <!-- 登录 -->
+  <section class="card" id="loginCard">
+    <h2><span>🔑</span>登录后接收</h2>
+    <p class="sub">局域网传输需要登录才能使用。登录后即可接收配对文件。</p>
+    <div id="loginMsg" class="msg err hidden"></div>
+    <div class="field">
+      <label>用户名</label>
+      <input class="input" id="user" placeholder="请输入用户名" autocomplete="username" autocapitalize="off">
+    </div>
+    <div class="field">
+      <label>密码</label>
+      <input class="input" id="pass" type="password" placeholder="请输入密码" autocomplete="current-password">
+    </div>
+    <button class="btn" id="loginBtn">登 录</button>
+  </section>
+
+  <!-- 输入配对码 -->
+  <section class="card hidden" id="codeCard">
+    <h2><span>🔑</span>输入配对码</h2>
+    <p class="sub">向发送方索取 6 位配对码，或直接扫描对方屏幕上的二维码。</p>
+    <div id="codeMsg" class="msg err hidden"></div>
+    <div class="code-box" id="codeBox">
+      <input inputmode="numeric" maxlength="1" autocomplete="off">
+      <input inputmode="numeric" maxlength="1" autocomplete="off">
+      <input inputmode="numeric" maxlength="1" autocomplete="off">
+      <input inputmode="numeric" maxlength="1" autocomplete="off">
+      <input inputmode="numeric" maxlength="1" autocomplete="off">
+      <input inputmode="numeric" maxlength="1" autocomplete="off">
+    </div>
+    <button class="btn" id="codeBtn">查 找 文 件</button>
+  </section>
+
+  <!-- 文件详情 -->
+  <section class="card hidden" id="fileCard">
+    <h2><span>📥</span>待接收文件</h2>
+    <p class="sub">文件已就绪，确认后保存到本机。</p>
+    <div id="dlMsg" class="msg err hidden"></div>
+    <div class="file">
+      <span class="ico" id="fIco">📄</span>
+      <div class="meta">
+        <div class="nm" id="fName">—</div>
+        <div class="sz" id="fSize">—</div>
+      </div>
+    </div>
+    <div class="kv"><span class="k">配对码</span><span class="v" id="fCode">—</span></div>
+    <div class="kv"><span class="k">剩余有效期</span><span class="v" id="fTtl">—</span></div>
+    <div class="kv"><span class="k">传输方式</span><span class="v" id="fRoute">局域网直连</span></div>
+    <button class="btn ok" id="dlBtn" style="margin-top:18px">⬇️ 保存到本机</button>
+    <div class="bar hidden" id="dlBar"><i></i></div>
+    <div class="tip">
+      <b>提示：</b>文件通过局域网直连传输，不会经过公网。手机浏览器下载后通常存在「下载」或「文件」目录中。
+    </div>
+  </section>
+
+  <div class="foot">墨韵科技 · 局域网传输</div>
+</div>
+
+<script>
+/* 与后端同源部署 → API 基址为空串，直接用当前域名 */
+const API_BASE = '';
+let csrfToken = '';
+
+const $ = s => document.querySelector(s);
+const $$ = s => [...document.querySelectorAll(s)];
+
+function fmtSize(n){
+  if(typeof n !== 'number' || isNaN(n)) return '-';
+  const u = ['B','KB','MB','GB','TB']; let i = 0, v = n;
+  while(v >= 1024 && i < u.length - 1){ v /= 1024; i++; }
+  return (i === 0 ? v : v.toFixed(v >= 100 ? 0 : 1)) + ' ' + u[i];
+}
+
+function showMsg(el, text, type){
+  el.textContent = text;
+  el.className = 'msg ' + (type || 'err');
+  el.classList.remove('hidden');
+}
+
+async function api(path, opts){
+  opts = opts || {};
+  const headers = Object.assign({}, opts.headers || {});
+  if(opts.body && typeof opts.body === 'string') headers['Content-Type'] = 'application/json';
+  const method = (opts.method || 'GET').toUpperCase();
+  if(csrfToken && method !== 'GET') headers['X-CSRF-Token'] = csrfToken;
+  const res = await fetch(API_BASE + path, Object.assign({}, opts, {
+    headers, credentials:'include', cache:'no-store'
+  }));
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch(_){ data = { error:text }; }
+  if(!res.ok) throw new Error((data && data.error) || ('请求失败（' + res.status + '）'));
+  return data;
+}
+
+// 从 URL 取配对码：/lan/AB12CD 或 ?code=AB12CD
+function codeFromUrl(){
+  const q = new URLSearchParams(location.search).get('code');
+  if(q) return q.trim();
+  const m = location.pathname.match(/\/lan\/([A-Za-z0-9]{4,12})/);
+  return m ? m[1].toUpperCase() : '';
+}
+
+let currentCode = '';
+
+async function boot(){
+  let me = null;
+  try { me = await api('/api/me'); } catch(_){}
+  if(me && me.username){
+    csrfToken = me.csrfToken || '';
+    $('#loginCard').classList.add('hidden');
+    const code = codeFromUrl();
+    if(code){ currentCode = code; await loadTransfer(code); }
+    else { $('#codeCard').classList.remove('hidden'); }
+  } else {
+    $('#loginCard').classList.remove('hidden');
+    if(codeFromUrl()) {
+      // 未登录但带配对码：登录后自动继续
+      currentCode = codeFromUrl();
+      sessionStorage.setItem('lan_want_code', currentCode);
+    }
+  }
+}
+
+$('#loginBtn').onclick = async () => {
+  const username = $('#user').value.trim();
+  const password = $('#pass').value;
+  if(!username || !password) return showMsg($('#loginMsg'), '请输入用户名和密码');
+  const btn = $('#loginBtn');
+  btn.disabled = true; btn.innerHTML = '<span class="spin"></span> 登录中…';
+  try {
+    const d = await api('/api/login', {
+      method:'POST', body: JSON.stringify({ username, password })
+    });
+    csrfToken = d.csrfToken || '';
+    $('#loginCard').classList.add('hidden');
+    const want = sessionStorage.getItem('lan_want_code');
+    if(want){ sessionStorage.removeItem('lan_want_code'); currentCode = want; await loadTransfer(want); }
+    else { $('#codeCard').classList.remove('hidden'); }
+  } catch(e){
+    showMsg($('#loginMsg'), e.message);
+    btn.disabled = false; btn.textContent = '登 录';
+  }
+};
+
+$('#pass').addEventListener('keydown', e => { if(e.key === 'Enter') $('#loginBtn').click(); });
+
+// 配对码 6 格输入：自动跳格、粘贴自动填充
+const codeInputs = $$('#codeBox input');
+codeInputs.forEach((inp, i) => {
+  inp.addEventListener('input', () => {
+    inp.value = inp.value.replace(/\D/g, '').slice(0, 1);
+    if(inp.value && i < codeInputs.length - 1) codeInputs[i + 1].focus();
+    if(codeInputs.every(x => x.value)) $('#codeBtn').click();
+  });
+  inp.addEventListener('keydown', e => {
+    if(e.key === 'Backspace' && !inp.value && i > 0) codeInputs[i - 1].focus();
+    if(e.key === 'Enter') $('#codeBtn').click();
+  });
+  inp.addEventListener('paste', e => {
+    e.preventDefault();
+    const txt = (e.clipboardData || window.clipboardData).getData('text').replace(/\D/g, '');
+    if(!txt) return;
+    codeInputs.forEach((x, k) => x.value = txt[k] || '');
+    const focus = Math.min(txt.length, 5);
+    codeInputs[focus].focus();
+    if(txt.length >= 6) $('#codeBtn').click();
+  });
+});
+
+$('#codeBtn').onclick = async () => {
+  const code = codeInputs.map(x => x.value).join('');
+  if(code.length !== 6) return showMsg($('#codeMsg'), '请输入完整的 6 位配对码');
+  $('#codeMsg').classList.add('hidden');
+  currentCode = code;
+  await loadTransfer(code);
+};
+
+async function loadTransfer(code){
+  $('#codeCard').classList.add('hidden');
+  $('#fileCard').classList.remove('hidden');
+  $('#dlMsg').classList.add('hidden');
+  try {
+    const t = await api('/api/lan/status/' + encodeURIComponent(code));
+    $('#fName').textContent = t.name;
+    $('#fSize').textContent = fmtSize(t.size);
+    $('#fCode').textContent = t.code;
+    $('#fIco').textContent = /zip|rar|7z|tar/i.test(t.name) ? '🗜️' : '📄';
+    if(t.status !== 'done'){
+      showMsg($('#dlMsg'), '文件尚未上传完成，请稍候');
+      $('#dlBtn').disabled = true;
+    } else {
+      $('#dlBtn').disabled = false;
+    }
+    updateTtl(t.expiresAt);
+  } catch(e){
+    $('#fileCard').classList.add('hidden');
+    $('#codeCard').classList.remove('hidden');
+    showMsg($('#codeMsg'), e.message);
+  }
+}
+
+function updateTtl(expiresAt){
+  const tick = () => {
+    const left = new Date(expiresAt).getTime() - Date.now();
+    if(left <= 0){ $('#fTtl').textContent = '已过期'; return; }
+    const m = Math.floor(left / 60000), s = Math.floor((left % 60000) / 1000);
+    $('#fTtl').textContent = m + ' 分 ' + String(s).padStart(2,'0') + ' 秒';
+  };
+  tick();
+  clearInterval(window.__ttlTimer);
+  window.__ttlTimer = setInterval(tick, 1000);
+}
+
+$('#dlBtn').onclick = async () => {
+  const btn = $('#dlBtn');
+  btn.disabled = true;
+  btn.innerHTML = '<span class="spin"></span> 接收中…';
+  $('#dlBar').classList.remove('hidden');
+  try{
+    const res = await fetch(API_BASE + '/api/lan/download/' + encodeURIComponent(currentCode), {
+      credentials:'include', cache:'no-store'
+    });
+    if(!res.ok){
+      let m = '接收失败';
+      try{ const d = await res.json(); m = d.error || m; }catch(_){}
+      throw new Error(m);
+    }
+    const total = Number(res.headers.get('Content-Length')) || 0;
+    const blob = await res.blob();
+    // 通过 XHR 拿到进度条（fetch 无法读取下载进度）
+    await new Promise((resolve, reject) => {
+      const xhr = new XMLHttpRequest();
+      xhr.open('GET', API_BASE + '/api/lan/download/' + encodeURIComponent(currentCode));
+      xhr.responseType = 'blob';
+      xhr.withCredentials = true;
+      xhr.onprogress = e => {
+        if(total && e.lengthComputable){
+          $('#dlBar i').style.width = (e.loaded / total * 100).toFixed(1) + '%';
+        }
+      };
+      xhr.onload = () => {
+        if(xhr.status >= 200 && xhr.status < 300){
+          const cd = xhr.getResponseHeader('Content-Disposition') || '';
+          let fname = 'download';
+          const m = cd.match(/filename\*=UTF-8''([^;]+)/i);
+          if(m){ try{ fname = decodeURIComponent(m[1]); }catch(_){} }
+          const url = URL.createObjectURL(xhr.response);
+          const a = document.createElement('a');
+          a.href = url; a.download = fname;
+          document.body.appendChild(a); a.click(); a.remove();
+          setTimeout(() => URL.revokeObjectURL(url), 30000);
+          resolve();
+        } else reject(new Error('接收失败（' + xhr.status + '）'));
+      };
+      xhr.onerror = () => reject(new Error('网络错误'));
+      xhr.send();
+    });
+    $('#dlBar i').style.width = '100%';
+    btn.innerHTML = '✅ 已保存到本机';
+    showMsg($('#dlMsg'), '文件已开始下载。若未自动保存，请查看浏览器的下载记录。', 'ok');
+  } catch(e){
+    btn.disabled = false; btn.textContent = '⬇️ 保存到本机';
+    showMsg($('#dlMsg'), e.message);
+  }
+};
+
+boot();
+</script>
+</body>
+</html>
