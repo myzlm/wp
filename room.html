@@ -1,0 +1,699 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+<meta name="theme-color" content="#1a1a2e">
+<title>局域网互传 · 墨韵科技</title>
+<style>
+  :root{
+    --bg:#f5f6fa; --card:#ffffff; --fg:#1a1a2e; --fg2:#6b7280;
+    --line:#e5e7eb; --accent:#4f46e5; --accent2:#6366f1;
+    --ok:#059669; --err:#dc2626; --warn:#d97706; --soft:#eef2ff;
+    --radius:14px;
+  }
+  @media (prefers-color-scheme: dark){
+    :root{
+      --bg:#0f1117; --card:#181b24; --fg:#e8eaf0; --fg2:#9aa3b2;
+      --line:#272c38; --accent:#818cf8; --accent2:#6366f1;
+      --ok:#34d399; --err:#f87171; --warn:#fbbf24; --soft:#1e2233;
+    }
+  }
+  *{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+  html,body{margin:0;padding:0}
+  body{
+    background:var(--bg); color:var(--fg);
+    font-family:-apple-system,BlinkMacSystemFont,"Segoe UI","PingFang SC","Microsoft YaHei",sans-serif;
+    min-height:100vh;
+    padding:env(safe-area-inset-top) env(safe-area-inset-right) env(safe-area-inset-bottom) env(safe-area-inset-left);
+  }
+  .wrap{max-width:620px;width:100%;margin:0 auto;padding:20px 16px 40px}
+  .brand{display:flex;align-items:center;gap:12px;margin-bottom:22px}
+  .seal{
+    width:44px;height:44px;border-radius:12px;flex:none;
+    background:linear-gradient(135deg,var(--accent),var(--accent2));
+    color:#fff;display:flex;align-items:center;justify-content:center;
+    font-size:22px;font-weight:700;box-shadow:0 4px 14px rgba(79,70,229,.28);
+  }
+  .brand h1{margin:0;font-size:18px;font-weight:700;letter-spacing:.5px}
+  .brand p{margin:2px 0 0;font-size:12px;color:var(--fg2)}
+  .card{
+    background:var(--card);border:1px solid var(--line);border-radius:var(--radius);
+    padding:20px;margin-bottom:16px;box-shadow:0 2px 10px rgba(0,0,0,.04);
+  }
+  .card h2{margin:0 0 6px;font-size:16px;font-weight:650;display:flex;align-items:center;gap:8px}
+  .card .sub{margin:0 0 16px;font-size:13px;color:var(--fg2);line-height:1.6}
+  .field{margin-bottom:14px}
+  .field label{display:block;font-size:13px;font-weight:600;margin-bottom:6px}
+  .input{
+    width:100%;padding:12px 14px;border:1px solid var(--line);border-radius:10px;
+    background:var(--bg);color:var(--fg);font-size:16px;font-family:inherit;outline:none;
+    transition:border-color .15s,box-shadow .15s;
+  }
+  .input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.12)}
+  .btn{
+    width:100%;padding:13px 16px;border:none;border-radius:10px;cursor:pointer;
+    background:var(--accent);color:#fff;font-size:15px;font-weight:650;font-family:inherit;
+    transition:transform .12s,opacity .15s,background .15s;
+  }
+  .btn:active{transform:scale(.985)}
+  .btn:disabled{opacity:.55;cursor:not-allowed}
+  .btn.ghost{background:transparent;color:var(--fg2);border:1px solid var(--line)}
+  .btn.sm{width:auto;padding:8px 14px;font-size:13px;border-radius:9px}
+  .msg{padding:10px 13px;border-radius:9px;font-size:13px;margin-bottom:14px;line-height:1.5}
+  .msg.err{background:rgba(220,38,38,.1);color:var(--err);border:1px solid rgba(220,38,38,.2)}
+  .msg.ok{background:rgba(5,150,105,.1);color:var(--ok);border:1px solid rgba(5,150,105,.2)}
+  .hidden{display:none !important}
+
+  /* 6 格连接码 */
+  .code-box{display:flex;gap:8px;justify-content:center;margin:6px 0 18px}
+  .code-box input{
+    width:100%;max-width:52px;height:58px;text-align:center;font-size:25px;font-weight:700;
+    border:1px solid var(--line);border-radius:10px;background:var(--bg);color:var(--fg);
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;outline:none;padding:0;
+    transition:border-color .15s,box-shadow .15s;
+  }
+  .code-box input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.12)}
+
+  /* 会话头部 */
+  .room-head{display:flex;align-items:center;gap:14px;margin-bottom:16px}
+  .room-code{
+    font-size:30px;font-weight:750;letter-spacing:5px;
+    font-family:ui-monospace,SFMono-Regular,Menlo,monospace;line-height:1.1;
+  }
+  .room-cap{font-size:11.5px;color:var(--fg2);margin-top:3px;letter-spacing:.5px}
+  .room-head .spacer{flex:1}
+
+  /* 状态条 */
+  .peer{
+    display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:11px;
+    background:var(--soft);border:1px solid var(--line);font-size:13px;line-height:1.5;
+    margin-bottom:16px;
+  }
+  .peer .dot{width:9px;height:9px;border-radius:50%;flex:none;background:var(--warn);
+    box-shadow:0 0 0 3px rgba(217,119,6,.15);animation:pulse 1.8s ease-in-out infinite}
+  .peer.on .dot{background:var(--ok);box-shadow:0 0 0 3px rgba(5,150,105,.15);animation:none}
+  .peer b{font-weight:650}
+  @keyframes pulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+  .qr-wrap{display:flex;gap:16px;align-items:center;margin-bottom:16px;padding:14px;
+    border:1px dashed var(--line);border-radius:11px;background:var(--bg)}
+  .qr-wrap .qr{width:112px;flex:none;background:#fff;border-radius:8px;padding:6px}
+  .qr-wrap .qr svg{width:100%;height:auto;display:block}
+  .qr-wrap .txt{font-size:12.5px;color:var(--fg2);line-height:1.7}
+  .qr-wrap .txt b{color:var(--fg);display:block;margin-bottom:4px;font-size:13px}
+
+  /* 文件列表 */
+  .sec-title{font-size:12px;font-weight:700;color:var(--fg2);letter-spacing:.6px;
+    text-transform:uppercase;margin:20px 0 10px}
+  .flist{display:flex;flex-direction:column;gap:9px}
+  .fitem{
+    display:flex;align-items:center;gap:12px;padding:12px 13px;border-radius:11px;
+    border:1px solid var(--line);background:var(--bg);
+  }
+  .fitem .ico{font-size:24px;line-height:1;flex:none}
+  .fitem .meta{flex:1;min-width:0}
+  .fitem .nm{font-size:14px;font-weight:600;word-break:break-all;line-height:1.35}
+  .fitem .sub{font-size:11.5px;color:var(--fg2);margin-top:3px;display:flex;gap:8px;flex-wrap:wrap;align-items:center}
+  .fitem .act{flex:none}
+  .fitem .act button{
+    padding:7px 13px;border-radius:8px;border:1px solid var(--accent);
+    background:var(--accent);color:#fff;font-size:12.5px;font-weight:600;cursor:pointer;font-family:inherit;
+  }
+  .fitem .act button.wait{background:transparent;border-color:var(--line);color:var(--fg2);cursor:default}
+  .tag{font-size:11px;padding:1px 7px;border-radius:99px;background:var(--soft);color:var(--accent);font-weight:600}
+  .tag.me{background:rgba(5,150,105,.12);color:var(--ok)}
+  .empty{padding:26px 10px;text-align:center;font-size:12.5px;color:var(--fg2);line-height:1.7}
+
+  /* 发送区 */
+  .drop{
+    margin-top:14px;padding:22px 16px;border:1.5px dashed var(--line);border-radius:12px;
+    text-align:center;cursor:pointer;background:var(--bg);transition:border-color .15s,background .15s;
+  }
+  .drop:hover,.drop.over{border-color:var(--accent);background:var(--soft)}
+  .drop .big{font-size:26px;display:block;line-height:1;margin-bottom:7px}
+  .drop .t{font-size:13.5px;font-weight:600}
+  .drop .h{font-size:11.5px;color:var(--fg2);margin-top:4px}
+  .bar{height:6px;border-radius:99px;background:var(--line);overflow:hidden;margin:12px 0 0}
+  .bar i{display:block;height:100%;width:0;background:var(--accent);transition:width .2s;border-radius:99px}
+  .send-txt{font-size:12px;color:var(--fg2);margin-top:7px}
+
+  .tip{
+    font-size:12px;color:var(--fg2);line-height:1.7;margin-top:16px;
+    padding:12px 14px;background:var(--bg);border-radius:9px;border:1px solid var(--line);
+  }
+  .tip b{color:var(--fg)}
+  .foot{text-align:center;font-size:11px;color:var(--fg2);margin-top:20px}
+</style>
+</head>
+<body>
+<div class="wrap">
+
+  <div class="brand">
+    <div class="seal">墨</div>
+    <div>
+      <h1>局域网互传</h1>
+      <p>墨韵科技 · 同一网络内双向直传</p>
+    </div>
+  </div>
+
+  <!-- 登录 -->
+  <section class="card" id="loginCard">
+    <h2><span>🔑</span>登录后使用</h2>
+    <p class="sub">局域网互传需要登录。登录后即可创建或加入连接。</p>
+    <div id="loginMsg" class="msg err hidden"></div>
+    <div class="field">
+      <label>用户名</label>
+      <input class="input" id="user" placeholder="请输入用户名" autocomplete="username" autocapitalize="off">
+    </div>
+    <div class="field">
+      <label>密码</label>
+      <input class="input" id="pass" type="password" placeholder="请输入密码" autocomplete="current-password">
+    </div>
+    <button class="btn" id="loginBtn">登录</button>
+  </section>
+
+  <!-- 加入连接 -->
+  <section class="card hidden" id="joinCard">
+    <h2><span>🔗</span>加入连接</h2>
+    <p class="sub">输入对方屏幕上显示的 6 位连接码。加入后双方即可互发文件。</p>
+    <div id="joinMsg" class="msg err hidden"></div>
+    <div class="code-box" id="codeBox">
+      <input inputmode="numeric" maxlength="1" autocomplete="off">
+      <input inputmode="numeric" maxlength="1" autocomplete="off">
+      <input inputmode="numeric" maxlength="1" autocomplete="off">
+      <input inputmode="numeric" maxlength="1" autocomplete="off">
+      <input inputmode="numeric" maxlength="1" autocomplete="off">
+      <input inputmode="numeric" maxlength="1" autocomplete="off">
+    </div>
+    <button class="btn" id="joinBtn">加入连接</button>
+    <div class="tip">
+      两台设备需在<b>同一个局域网</b>（同一个 WiFi / 路由器）下。<br>
+      也可以让对方用手机扫你屏幕上的二维码，直接进入。
+    </div>
+  </section>
+
+  <!-- 会话 -->
+  <section class="card hidden" id="roomCard">
+    <div class="room-head">
+      <div>
+        <div class="room-code" id="roomCode">------</div>
+        <div class="room-cap">连接码</div>
+      </div>
+      <div class="spacer"></div>
+      <button class="btn ghost sm" id="leaveBtn">断开</button>
+    </div>
+
+    <div class="peer" id="peer">
+      <span class="dot"></span>
+      <span id="peerTxt">等待对方加入…</span>
+    </div>
+
+    <div class="qr-wrap" id="qrWrap">
+      <div class="qr" id="qrBox"></div>
+      <div class="txt">
+        <b>让对方扫码或输入连接码</b>
+        手机在同一个 WiFi 下扫码即可直接加入，无需手动输入。
+      </div>
+    </div>
+
+    <div class="sec-title">连接内的文件</div>
+    <div class="flist" id="fileList">
+      <div class="empty">还没有文件。把文件拖到下方区域发过去。</div>
+    </div>
+
+    <div class="drop" id="dropZone">
+      <span class="big">📤</span>
+      <div class="t">点击选择文件，或拖拽到此处发送</div>
+      <div class="h">任意类型 · 单文件 ≤ 4 GB · 可多选</div>
+    </div>
+    <input type="file" id="fileInput" multiple class="hidden">
+    <div class="bar hidden" id="sendBar"><i></i></div>
+    <div class="send-txt" id="sendTxt"></div>
+
+    <div class="tip">
+      连接在<b>30 分钟无活动</b>后自动关闭；创建方断开时连接立即关闭，已传文件一并清除。
+    </div>
+  </section>
+
+  <div class="foot">墨韵科技 · 数据传输仅在同一局域网内完成</div>
+</div>
+
+<script>
+'use strict';
+const $ = s => document.querySelector(s);
+const sleep = ms => new Promise(r => setTimeout(r, ms));
+
+let csrf = '';
+let me = null;
+let roomCode = '';
+let pollTimer = null;
+let polling = false;
+let lastPeerOnline = false;
+let seenItemIds = new Set();
+let firstRender = true;
+
+/* ---------------- 网络层 ---------------- */
+async function api(path, opts){
+  opts = opts || {};
+  const headers = Object.assign({}, opts.headers || {});
+  if (opts.body && typeof opts.body === 'string') headers['Content-Type'] = 'application/json';
+  if (csrf && (opts.method || 'GET').toUpperCase() !== 'GET') headers['X-CSRF-Token'] = csrf;
+  const res = await fetch(path, Object.assign({}, opts, { headers, credentials:'include', cache:'no-store' }));
+  const text = await res.text();
+  let data = null;
+  try { data = text ? JSON.parse(text) : null; } catch (_) { data = { error: text }; }
+  if (!res.ok) {
+    const err = new Error((data && data.error) || ('请求失败（' + res.status + '）'));
+    err.status = res.status;
+    throw err;
+  }
+  return data;
+}
+
+/* ---------------- 工具 ---------------- */
+function fmtSize(n){
+  if (!n) return '0 B';
+  const u = ['B','KB','MB','GB','TB'];
+  let i = 0; let v = n;
+  while (v >= 1024 && i < u.length - 1) { v /= 1024; i++; }
+  return (i === 0 ? v : v.toFixed(v >= 10 ? 0 : 1)) + ' ' + u[i];
+}
+function fileIcon(name){
+  if (/\.(zip|rar|7z|tar|gz)$/i.test(name)) return '📦';
+  if (/\.(png|jpe?g|gif|webp|bmp|svg)$/i.test(name)) return '🖼️';
+  if (/\.(mp4|mov|mkv|avi|webm)$/i.test(name)) return '🎬';
+  if (/\.(mp3|wav|flac|m4a|aac)$/i.test(name)) return '🎵';
+  if (/\.(pdf)$/i.test(name)) return '📕';
+  if (/\.(docx?|txt|md)$/i.test(name)) return '📝';
+  if (/\.(xlsx?|csv)$/i.test(name)) return '📊';
+  if (/\.(exe|msi|apk)$/i.test(name)) return '⚙️';
+  return '📄';
+}
+function esc(s){
+  return String(s == null ? '' : s).replace(/[&<>"']/g, c => (
+    {'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]
+  ));
+}
+
+/* ---------------- 登录 ---------------- */
+async function doLogin(){
+  const u = $('#user').value.trim();
+  const p = $('#pass').value;
+  if (!u || !p) return showMsg('#loginMsg', '请填写用户名和密码');
+  const btn = $('#loginBtn');
+  btn.disabled = true; btn.textContent = '登录中…';
+  try {
+    const d = await api('/api/login', { method:'POST', body: JSON.stringify({ username:u, password:p }) });
+    csrf = d.csrfToken || '';
+    me = d.user || null;
+    if (!me) { const m = await api('/api/me'); me = m.user || m; }
+    $('#loginMsg').classList.add('hidden');
+    afterLogin();
+  } catch (e) {
+    showMsg('#loginMsg', e.message);
+  } finally {
+    btn.disabled = false; btn.textContent = '登录';
+  }
+}
+
+function showMsg(sel, text){
+  const el = $(sel);
+  el.textContent = text;
+  el.classList.remove('hidden');
+}
+
+async function afterLogin(){
+  $('#loginCard').classList.add('hidden');
+
+  // URL 里带连接码（扫码进入）：自动加入
+  const m = location.pathname.match(/\/room\/(\d{6})/);
+  if (m) {
+    await joinRoom(m[1]);
+    return;
+  }
+  $('#joinCard').classList.remove('hidden');
+}
+
+/* ---------------- 加入 ---------------- */
+async function joinRoom(code){
+  try {
+    const d = await api('/api/lan/room/join', { method:'POST', body: JSON.stringify({ code }) });
+    enterRoom(d);
+  } catch (e) {
+    if (e.status === 404) {
+      // 连接不存在：让用户手动输入（可能是旧链接或已过期）
+      if (location.pathname !== '/room/') history.replaceState(null, '', '/room/');
+      $('#joinCard').classList.remove('hidden');
+      showMsg('#joinMsg', e.message);
+      return;
+    }
+    $('#joinCard').classList.remove('hidden');
+    showMsg('#joinMsg', e.message);
+  }
+}
+
+const codeInputs = [...document.querySelectorAll('#codeBox input')];
+codeInputs.forEach((inp, i) => {
+  inp.oninput = () => {
+    inp.value = inp.value.replace(/\D/g, '').slice(0, 1);
+    if (inp.value && i < codeInputs.length - 1) codeInputs[i + 1].focus();
+    if (codeInputs.every(x => x.value)) $('#joinBtn').click();
+  };
+  inp.onkeydown = e => {
+    if (e.key === 'Backspace' && !inp.value && i > 0) codeInputs[i - 1].focus();
+  };
+  inp.onpaste = e => {
+    e.preventDefault();
+    const t = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+    codeInputs.forEach((x, k) => { x.value = t[k] || ''; });
+    if (t.length === 6) $('#joinBtn').click();
+    else codeInputs[Math.min(t.length, 5)].focus();
+  };
+});
+
+$('#joinBtn').onclick = () => {
+  const code = codeInputs.map(x => x.value).join('');
+  if (code.length !== 6) return showMsg('#joinMsg', '请输入 6 位连接码');
+  $('#joinMsg').classList.add('hidden');
+  const btn = $('#joinBtn');
+  btn.disabled = true; btn.textContent = '加入中…';
+  joinRoom(code).finally(() => { btn.disabled = false; btn.textContent = '加入连接'; });
+};
+
+/* ---------------- 进入会话视图 ---------------- */
+function enterRoom(d){
+  roomCode = d.code;
+  $('#joinCard').classList.add('hidden');
+  $('#roomCard').classList.remove('hidden');
+  $('#roomCode').textContent = d.code;
+  if (location.pathname !== '/room/' + d.code) {
+    history.replaceState(null, '', '/room/' + d.code);
+  }
+  renderRoom(d);
+  startPoll();
+}
+
+function renderRoom(d){
+  // 成员状态
+  const peer = $('#peer');
+  const others = d.members.filter(m => !m.self);
+  const active = others.filter(m => m.online);
+  if (active.length) {
+    peer.classList.add('on');
+    $('#peerTxt').innerHTML = '已连接 · 对方在线（' + active.map(m => esc(m.username)).join('、') + '）';
+    if (!lastPeerOnline) {
+      $('#qrWrap').classList.add('hidden');
+      if (!firstRender) flash('对方已加入，可以开始互传了', 'ok');
+    }
+    lastPeerOnline = true;
+  } else {
+    peer.classList.remove('on');
+    $('#peerTxt').textContent = '等待对方加入… 把连接码或二维码给对方';
+    $('#qrWrap').classList.remove('hidden');
+    lastPeerOnline = false;
+    loadQr();
+  }
+
+  renderFiles(d.items);
+  firstRender = false;
+}
+
+function renderFiles(items){
+  const box = $('#fileList');
+  if (!items.length) {
+    box.innerHTML = '<div class="empty">还没有文件。把文件拖到下方区域发过去。</div>';
+    return;
+  }
+  // 新的在前
+  const list = items.slice().reverse();
+  box.innerHTML = '';
+  for (const it of list) {
+    const ready = it.status === 'ready';
+    const el = document.createElement('div');
+    el.className = 'fitem';
+    el.innerHTML =
+      '<span class="ico">' + fileIcon(it.name) + '</span>' +
+      '<div class="meta">' +
+        '<div class="nm">' + esc(it.name) + '</div>' +
+        '<div class="sub">' +
+          '<span class="tag' + (it.self ? ' me' : '') + '">' + (it.self ? '我发出的' : esc(it.fromName) + ' 发来') + '</span>' +
+          '<span>' + fmtSize(it.size) + '</span>' +
+          (ready ? '' : '<span>上传中 ' + Math.round((it.received / it.size) * 100) + '%</span>') +
+        '</div>' +
+      '</div>' +
+      '<div class="act"></div>';
+
+    const act = el.querySelector('.act');
+    if (ready && !it.self) {
+      const b = document.createElement('button');
+      b.textContent = '保存';
+      b.onclick = () => { b.textContent = '下载中…'; downloadItem(it.id, b); };
+      act.appendChild(b);
+    } else if (ready) {
+      const b = document.createElement('button');
+      b.className = 'wait';
+      b.textContent = '已送达';
+      act.appendChild(b);
+    } else {
+      const b = document.createElement('button');
+      b.className = 'wait';
+      b.textContent = '传输中';
+      act.appendChild(b);
+    }
+
+    // 对方新发来的文件：提示一下
+    if (!seenItemIds.has(it.id) && !it.self && ready && !firstRender) {
+      flash('收到对方的文件：' + it.name, 'ok');
+    }
+    seenItemIds.add(it.id);
+    box.appendChild(el);
+  }
+}
+
+function downloadItem(itemId, btn){
+  const a = document.createElement('a');
+  a.href = '/api/lan/room/' + roomCode + '/item/' + itemId + '/download';
+  a.download = '';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  setTimeout(() => { btn.textContent = '保存'; }, 1500);
+}
+
+/* ---------------- 二维码 ---------------- */
+let qrLoaded = false;
+async function loadQr(){
+  if (qrLoaded) return;
+  qrLoaded = true;
+  try {
+    const res = await fetch('/api/lan/room/' + roomCode + '/qr', { credentials:'include', cache:'no-store' });
+    if (!res.ok) throw new Error('二维码加载失败');
+    const svg = await res.text();
+    $('#qrBox').innerHTML = svg;
+  } catch (_) {
+    $('#qrBox').innerHTML = '<div style="font-size:11px;color:#666;padding:12px;text-align:center">二维码不可用</div>';
+  }
+}
+
+/* ---------------- 轮询 ---------------- */
+function startPoll(){
+  stopPoll();
+  pollTimer = setInterval(() => { if (!document.hidden) poll(); }, 1500);
+  poll();
+}
+function stopPoll(){
+  if (pollTimer) { clearInterval(pollTimer); pollTimer = null; }
+}
+
+async function poll(){
+  if (polling || !roomCode) return;
+  polling = true;
+  try {
+    const d = await api('/api/lan/room/' + roomCode + '/poll');
+    renderRoom(d);
+  } catch (e) {
+    if (e.status === 404 || e.status === 403) {
+      stopPoll();
+      flash(e.status === 404 ? '连接已关闭' : '你已不在该连接中', 'err');
+      setTimeout(() => location.replace('/room/'), 1600);
+    }
+  } finally {
+    polling = false;
+  }
+}
+
+/* ---------------- 发送文件 ---------------- */
+const CHUNK = 8 * 1024 * 1024;
+let sendQueue = [];
+let sending = false;
+
+$('#dropZone').onclick = () => $('#fileInput').click();
+$('#fileInput').onchange = e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length) enqueue(files);
+};
+
+['dragenter','dragover'].forEach(ev => {
+  $('#dropZone').addEventListener(ev, e => { e.preventDefault(); $('#dropZone').classList.add('over'); });
+});
+['dragleave','drop'].forEach(ev => {
+  $('#dropZone').addEventListener(ev, e => { e.preventDefault(); $('#dropZone').classList.remove('over'); });
+});
+$('#dropZone').addEventListener('drop', e => {
+  const files = [...(e.dataTransfer ? e.dataTransfer.files : [])];
+  if (files.length) enqueue(files);
+});
+// 整个页面也能接拖拽，免得非要精准拖到小方框
+document.addEventListener('dragover', e => e.preventDefault());
+document.addEventListener('drop', e => {
+  if (!roomCode) return;
+  const files = [...(e.dataTransfer ? e.dataTransfer.files : [])];
+  if (files.length) { e.preventDefault(); enqueue(files); }
+});
+
+function enqueue(files){
+  for (const f of files) {
+    if (f.size > 4 * 1024 * 1024 * 1024) { flash(f.name + ' 超过 4 GB，已跳过', 'err'); continue; }
+    if (f.size === 0) { flash(f.name + ' 是空文件，已跳过', 'err'); continue; }
+    sendQueue.push(f);
+  }
+  pump();
+}
+
+async function pump(){
+  if (sending) return;
+  sending = true;
+  while (sendQueue.length) {
+    const f = sendQueue.shift();
+    try {
+      await sendOne(f);
+    } catch (e) {
+      flash('发送失败：' + f.name + '（' + e.message + '）', 'err');
+    }
+  }
+  sending = false;
+  $('#sendBar').classList.add('hidden');
+  $('#sendTxt').textContent = '';
+}
+
+async function sendOne(file){
+  const meta = await api('/api/lan/room/' + roomCode + '/item', {
+    method: 'POST',
+    body: JSON.stringify({ name: file.name, size: file.size, mime: file.type || 'application/octet-stream' })
+  });
+  const itemId = meta.itemId;
+
+  $('#sendBar').classList.remove('hidden');
+  $('#sendBar i').style.width = '0%';
+
+  let offset = 0;
+  let retries = 0;
+  while (offset < file.size) {
+    const blob = file.slice(offset, Math.min(offset + CHUNK, file.size));
+    try {
+      const r = await putChunk(itemId, offset, blob, file.size, file.name);
+      offset = (r && typeof r.received === 'number') ? r.received : offset + blob.size;
+      retries = 0;
+    } catch (e) {
+      // 服务端回报了权威进度：按它校正后继续
+      if (typeof e.received === 'number' && e.received > offset) {
+        offset = e.received;
+        retries = 0;
+        continue;
+      }
+      if (++retries > 6) throw e;
+      await sleep(e.status === 503 ? 1200 : 700);
+    }
+  }
+
+  await api('/api/lan/room/' + roomCode + '/item/' + itemId + '/finish', { method: 'POST' });
+  $('#sendBar i').style.width = '100%';
+  $('#sendTxt').textContent = '已发送：' + file.name;
+  poll();
+}
+
+function putChunk(itemId, offset, blob, totalSize, name){
+  return new Promise((resolve, reject) => {
+    const xhr = new XMLHttpRequest();
+    xhr.open('PUT', '/api/lan/room/' + roomCode + '/item/' + itemId + '/chunk?offset=' + offset);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
+    if (csrf) xhr.setRequestHeader('X-CSRF-Token', csrf);
+    xhr.withCredentials = true;
+    xhr.upload.onprogress = e => {
+      if (!e.lengthComputable) return;
+      const done = offset + e.loaded;
+      const pct = Math.min(100, Math.round(done / totalSize * 100));
+      $('#sendBar i').style.width = pct + '%';
+      $('#sendTxt').textContent = '发送中 ' + pct + '% · ' + fmtSize(done) + ' / ' + fmtSize(totalSize) + ' · ' + name;
+    };
+    xhr.onload = () => {
+      let d = null;
+      try { d = JSON.parse(xhr.responseText); } catch (_) {}
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(d || {});
+      const err = new Error((d && d.error) || ('上传失败（' + xhr.status + '）'));
+      err.status = xhr.status;
+      if (d && typeof d.received === 'number') err.received = d.received;
+      reject(err);
+    };
+    xhr.onerror = () => reject(Object.assign(new Error('网络中断'), { status: 0 }));
+    xhr.onabort = () => reject(Object.assign(new Error('已取消'), { status: 0 }));
+    xhr.send(blob);
+  });
+}
+
+/* ---------------- 断开 ---------------- */
+$('#leaveBtn').onclick = async () => {
+  if (!confirm('断开后本连接内已传的文件会被清除，确定断开？')) return;
+  try { await api('/api/lan/room/' + roomCode + '/leave', { method:'POST' }); } catch (_) {}
+  stopPoll();
+  location.replace('/room/');
+};
+
+/* ---------------- 轻提示 ---------------- */
+let flashTimer = null;
+function flash(text, kind){
+  let el = $('#flashToast');
+  if (!el) {
+    el = document.createElement('div');
+    el.id = 'flashToast';
+    el.style.cssText = 'position:fixed;left:50%;bottom:26px;transform:translateX(-50%);' +
+      'padding:11px 18px;border-radius:10px;font-size:13px;font-weight:600;z-index:999;' +
+      'box-shadow:0 6px 22px rgba(0,0,0,.18);max-width:88vw;text-align:center;transition:opacity .25s';
+    document.body.appendChild(el);
+  }
+  el.textContent = text;
+  el.style.background = kind === 'err' ? 'var(--err)' : 'var(--ok)';
+  el.style.color = '#fff';
+  el.style.opacity = '1';
+  clearTimeout(flashTimer);
+  flashTimer = setTimeout(() => { el.style.opacity = '0'; }, 2600);
+}
+
+/* ---------------- 启动 ---------------- */
+$('#loginBtn').onclick = doLogin;
+$('#pass').onkeydown = e => { if (e.key === 'Enter') doLogin(); };
+$('#user').onkeydown = e => { if (e.key === 'Enter') $('#pass').focus(); };
+
+(async () => {
+  try {
+    const d = await api('/api/me');
+    me = d.user || d;
+    if (me) { csrf = d.csrfToken || csrf; }
+  } catch (_) { me = null; }
+
+  if (me) {
+    afterLogin();
+  } else {
+    $('#loginCard').classList.remove('hidden');
+  }
+})();
+
+// 页面重新可见时立刻补一次（后台标签页定时器会被浏览器降频）
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && roomCode) poll();
+});
+</script>
+</body>
+</html>

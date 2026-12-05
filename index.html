@@ -309,6 +309,85 @@ body{transition:background-color .25s, color .25s}
 .lan-dot.wait{background:var(--ink-3)}
 .lan-dot.expired{background:var(--seal)}
 
+/* 建立连接：两个页签 */
+.lan-tabs{display:flex;border-bottom:1px solid var(--line);margin:4px 0 18px}
+.lan-tab{
+  flex:1;padding:11px 8px;background:none;border:none;cursor:pointer;
+  font-family:inherit;font-size:14px;font-weight:600;color:var(--ink-3);
+  border-bottom:2px solid transparent;margin-bottom:-1px;
+  transition:color .15s,border-color .15s;
+}
+.lan-tab:hover{color:var(--ink-2)}
+.lan-tab.active{color:var(--accent);border-bottom-color:var(--accent)}
+
+/* 说明条 */
+.lan-note{
+  padding:13px 15px;border-radius:10px;font-size:12.5px;line-height:1.7;
+  background:var(--tag-bg);border:1px solid var(--line);color:var(--ink-2);margin-bottom:16px;
+}
+
+/* 6 位连接码输入 */
+.lan-code-input{
+  width:100%;padding:14px;text-align:center;color:inherit;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:29px;font-weight:700;letter-spacing:10px;text-indent:10px;
+  border:1px solid var(--line);border-radius:11px;background:var(--picked-bg);
+  outline:none;margin-bottom:14px;
+  transition:border-color .15s,box-shadow .15s;
+}
+.lan-code-input:focus{border-color:var(--accent);box-shadow:0 0 0 3px rgba(79,70,229,.12)}
+.lan-code-input::placeholder{color:var(--ink-3);opacity:.5}
+
+/* 创建连接的空状态框 */
+.lan-stage{
+  min-height:150px;display:flex;align-items:center;justify-content:center;
+  border:1.5px dashed var(--line);border-radius:12px;padding:22px 16px;
+  background:var(--picked-bg);
+}
+.lan-stage-empty{font-size:13px;color:var(--ink-3);text-align:center;line-height:1.7}
+
+/* 会话头部 */
+.lan-sess-head{display:flex;align-items:center;gap:9px;margin-bottom:16px}
+.lan-sess-code{
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+  font-size:29px;font-weight:700;letter-spacing:5px;text-indent:5px;
+  color:var(--accent);line-height:1.1;
+}
+.lan-sess-cap{font-size:11px;color:var(--ink-3);margin-top:3px;letter-spacing:.5px}
+
+/* 对方在线状态 */
+.lan-peer{
+  display:flex;align-items:center;gap:10px;padding:12px 14px;border-radius:11px;
+  background:var(--tag-bg);border:1px solid var(--line);font-size:13px;line-height:1.5;
+  margin-bottom:16px;
+}
+.lan-peer-dot{
+  width:9px;height:9px;border-radius:50%;flex:none;background:#d97706;
+  animation:lanPulse 1.8s ease-in-out infinite;
+}
+.lan-peer.on .lan-peer-dot{background:var(--ok);animation:none}
+@keyframes lanPulse{0%,100%{opacity:1}50%{opacity:.35}}
+
+/* 等待中的二维码 */
+.lan-sess-qr{
+  display:flex;gap:16px;align-items:center;padding:14px;
+  border:1px dashed var(--line);border-radius:11px;background:var(--picked-bg);
+}
+.lan-sess-qr-box{width:108px;flex:none;background:#fff;border-radius:8px;padding:6px}
+.lan-sess-qr-box svg{width:100%;height:auto;display:block}
+.lan-sess-qr-txt{font-size:12px;color:var(--ink-3);line-height:1.7}
+.lan-sess-qr-txt b{display:block;color:inherit;font-size:13px;margin-bottom:4px}
+
+/* 会话内文件区标题 */
+.lan-sess-title{
+  font-size:12px;font-weight:700;color:var(--ink-3);letter-spacing:.6px;
+  margin:20px 0 10px;text-transform:uppercase;
+}
+@media (max-width:620px){
+  .lan-sess-qr{flex-direction:column;align-items:flex-start;gap:12px}
+  .lan-sess-qr-box{width:132px}
+}
+
 @media (max-width:620px){
   .card{padding:19px 16px}
   .file{flex-wrap:wrap}
@@ -430,57 +509,69 @@ body{transition:background-color .25s, color .25s}
     <button class="btn block hidden" id="retryUpload" style="margin-top:8px">继续上传（从断点开始）</button>
   </section>
 
-  <!-- 局域网传输（需登录） -->
+  <!-- 局域网互传（需登录）：双人连接，双方都能发、都能收 -->
   <section class="card hidden" id="lanPanel">
-    <h2><span class="ico">📡</span>局域网传输</h2>
-    <p class="sub">把文件发给同一 WiFi 下的设备：上传后生成配对码与二维码，手机扫码即可接收，走内网直连不绕公网</p>
+    <h2><span class="ico">📡</span>局域网互传</h2>
+    <p class="sub">同一局域网内的两台设备直连互传，双方都能发、都能收；手机扫码也能加入</p>
 
-    <!-- 发送区 -->
-    <div class="drop" id="lanDrop">
-      <span class="big">📁</span>
-      <div class="t">点击选择文件，或将文件拖拽到此处</div>
-      <div class="h">任意类型 · 单文件 ≤ 4 GB · 有效期 2 小时</div>
-    </div>
-    <input type="file" id="lanFileInput" class="hidden">
-
-    <div class="picked hidden" id="lanPicked">
-      <span style="font-size:19px">📄</span>
-      <div class="nm" id="lanPickedName"></div>
-      <div class="sz" id="lanPickedSize"></div>
-      <button class="btn sm" id="lanClearPick">移除</button>
+    <!-- 建立连接：两个页签 -->
+    <div class="lan-tabs" id="lanTabs">
+      <button class="lan-tab active" data-tab="join">加入连接</button>
+      <button class="lan-tab" data-tab="create">创建连接</button>
     </div>
 
-    <div class="bar hidden" id="lanBar"><i></i></div>
-    <div class="bar-txt hidden" id="lanBarTxt"></div>
+    <!-- 加入连接 -->
+    <div id="lanJoinView">
+      <div class="lan-note">输入对方屏幕上显示的 6 位连接码，加入后双方即可互发文件。</div>
+      <input class="lan-code-input" id="lanJoinCode" maxlength="6" inputmode="numeric"
+             autocomplete="off" placeholder="000000">
+      <button class="btn primary block" id="lanJoinBtn">加入连接</button>
+    </div>
 
-    <button class="btn primary block" id="lanSendBtn" style="margin-top:6px">生成配对码</button>
-    <button class="btn danger block hidden" id="lanCancelBtn" style="margin-top:8px">取消传输</button>
+    <!-- 创建连接 -->
+    <div class="hidden" id="lanCreateView">
+      <div class="lan-note">点击「创建连接」后请保持当前页面停留，不要刷新、关闭或切走页面，等待对方加入后系统会自动建立连接。</div>
+      <div class="lan-stage" id="lanStage">
+        <div class="lan-stage-empty">当前暂无活动连接，请点击下方按钮创建连接</div>
+      </div>
+      <button class="btn primary block" id="lanCreateBtn" style="margin-top:14px">创建连接</button>
+    </div>
 
-    <!-- 生成结果：二维码 + 配对码 -->
-    <div class="hidden" id="lanResult" style="margin-top:18px">
-      <div class="lan-grid">
+    <!-- 会话中（创建或加入成功后显示） -->
+    <div class="hidden" id="lanSession">
+      <div class="lan-sess-head">
         <div>
-          <div class="lan-code" id="lanCode">------</div>
-          <div class="lan-code-hint">让对方在手机输入这 6 位配对码</div>
-          <button class="btn block" id="lanCopyCode">复制配对码</button>
-          <button class="btn block" id="lanCopyUrl" style="margin-top:8px">复制接收链接</button>
+          <div class="lan-sess-code" id="lanSessCode">------</div>
+          <div class="lan-sess-cap">连接码</div>
         </div>
-        <div class="lan-qr">
-          <div id="lanQrBox"></div>
-          <div class="lan-qr-url" id="lanQrUrl"></div>
+        <div style="flex:1"></div>
+        <button class="btn sm" id="lanSessCopy">复制码</button>
+        <button class="btn sm" id="lanSessLeave">断开</button>
+      </div>
+
+      <div class="lan-peer" id="lanPeer">
+        <span class="lan-peer-dot"></span><span id="lanPeerTxt">等待对方加入…</span>
+      </div>
+
+      <div class="lan-sess-qr" id="lanSessQrWrap">
+        <div class="lan-sess-qr-box" id="lanSessQrBox"></div>
+        <div class="lan-sess-qr-txt">
+          <b>让对方扫码加入</b>
+          手机在同一个 WiFi 下扫码即可直接进入，也可以用连接码手动加入。
         </div>
       </div>
-    </div>
 
-    <!-- 我的传输列表 -->
-    <div style="margin-top:22px;border-top:1px solid var(--line);padding-top:18px">
-      <h2 style="justify-content:space-between;font-size:15px">
-        <span style="display:inline-flex;align-items:center;gap:9px">
-          <span class="ico">🗂️</span>我的传输
-        </span>
-        <button class="btn sm" id="lanRefreshBtn">刷新</button>
-      </h2>
-      <div id="lanList"></div>
+      <div class="lan-sess-title">连接内的文件</div>
+      <div id="lanSessFiles"></div>
+
+      <div class="drop" id="lanSessDrop" style="margin-top:14px">
+        <span class="big">📤</span>
+        <div class="t">点击选择文件，或拖拽到此处发送</div>
+        <div class="h">任意类型 · 单文件 ≤ 4 GB · 可多选</div>
+      </div>
+      <input type="file" id="lanSessInput" multiple class="hidden">
+      <div class="bar hidden" id="lanSessBar"><i></i></div>
+      <div class="bar-txt" id="lanSessTxt"></div>
     </div>
   </section>
 
@@ -787,7 +878,8 @@ function renderPanels(){
   const loggedIn = !!me;
   $('#lanPanel').classList.toggle('hidden', !loggedIn);
   if (isOwner) scanImport();
-  if (loggedIn) loadLanList();
+  // 未登录时顺带停掉局域网会话的轮询（否则会一直吃 401）
+  if (!loggedIn && lanRoom) exitLanSession();
 }
 
 /* ---------------- 登录 / 登出 ---------------- */
@@ -828,11 +920,8 @@ $('#loginBtn').onclick = async () => {
 async function doLogout(){
   try { await api('/api/logout', { method: 'POST' }); } catch (_) {}
   csrfToken = ''; me = null; myFiles = [];
-  // 退出后清空局域网传输面板，避免残留上一个账号的传输记录
-  lanFile = null; lanCurrent = null;
-  $('#lanPicked').classList.add('hidden');
-  $('#lanResult').classList.add('hidden');
-  $('#lanList').innerHTML = '';
+  // 退出后清掉局域网会话，避免残留上一个账号的连接与轮询
+  exitLanSession();
   renderUser(); renderPanels();
   toast('已退出登录', 'ok');
 }
@@ -1720,286 +1809,391 @@ $('#dlCancel').onclick = () => {
 };
 
 /* ============================================================
-   局域网传输
+   局域网互传：双人连接，双方都能发、都能收
+   —— 一方「创建连接」拿到 6 位连接码，另一方「加入连接」；
+      建立后任一方都能把文件发给对方（手机扫码也能加入）。
+   —— 成员按浏览器会话识别，所以同一账号在两台电脑上也是两个人。
+   —— 事件走 1.5s 轮询：隧道会缓冲/掐断长连接，短轮询反而最稳。
    ============================================================ */
-let lanFile = null;          // 待发送的文件
-let lanCurrent = null;       // 当前传输记录 { id, code, name, size }
-let lanBusy = false;
-
 const LAN_MAX_SIZE = 4 * 1024 * 1024 * 1024;
+const LAN_CHUNK = 8 * 1024 * 1024;
 
-// ---- 选择文件 ----
-$('#lanDrop').onclick = () => $('#lanFileInput').click();
-$('#lanFileInput').onchange = e => {
-  const f = e.target.files && e.target.files[0];
-  if (f) pickLanFile(f);
-  e.target.value = '';
+let lanRoom = null;          // 当前连接 { code, members, items, peerOnline, … }
+let lanPollTimer = null;
+let lanPolling = false;
+let lanPeerWas = false;      // 上一轮对方是否在线（用于"对方已加入"提示）
+let lanSeen = new Set();     // 已展示过的文件 id（用于"收到文件"提示）
+let lanQrLoaded = false;
+let lanSendQueue = [];
+let lanSending = false;
+
+/* ---------------- 页签切换 ---------------- */
+$('#lanTabs').onclick = e => {
+  const b = e.target.closest('.lan-tab');
+  if (!b) return;
+  [...document.querySelectorAll('.lan-tab')].forEach(x => x.classList.toggle('active', x === b));
+  $('#lanJoinView').classList.toggle('hidden', b.dataset.tab !== 'join');
+  $('#lanCreateView').classList.toggle('hidden', b.dataset.tab !== 'create');
 };
 
-// ---- 拖拽 ----
-['dragenter', 'dragover'].forEach(ev => {
-  $('#lanDrop').addEventListener(ev, e => {
-    e.preventDefault(); e.stopPropagation();
-    $('#lanDrop').classList.add('over');
-  });
-});
-['dragleave', 'drop'].forEach(ev => {
-  $('#lanDrop').addEventListener(ev, e => {
-    e.preventDefault(); e.stopPropagation();
-    if (ev === 'dragleave' && $('#lanDrop').contains(e.relatedTarget)) return;
-    $('#lanDrop').classList.remove('over');
-  });
-});
-$('#lanDrop').addEventListener('drop', e => {
-  const f = e.dataTransfer && e.dataTransfer.files && e.dataTransfer.files[0];
-  if (f) pickLanFile(f);
-});
-
-function pickLanFile(f){
-  if (f.size <= 0) return toast('文件为空，无法传输', 'error');
-  if (f.size > LAN_MAX_SIZE) return toast('文件超过 4 GB 上限', 'error');
-  lanFile = f;
-  $('#lanPickedName').textContent = f.name;
-  $('#lanPickedSize').textContent = fmtSize(f.size);
-  $('#lanPicked').classList.remove('hidden');
-  $('#lanResult').classList.add('hidden');
-}
-
-$('#lanClearPick').onclick = () => {
-  lanFile = null;
-  $('#lanPicked').classList.add('hidden');
-  $('#lanResult').classList.add('hidden');
-  $('#lanBar').classList.add('hidden');
-  $('#lanBarTxt').classList.add('hidden');
-};
-
-// ---- 上传并生成配对码 ----
-$('#lanSendBtn').onclick = async () => {
-  if (!lanFile) return toast('请先选择要传输的文件', 'error');
-  if (lanBusy) return;
-  lanBusy = true;
-  const btn = $('#lanSendBtn');
-  btn.disabled = true; btn.textContent = '准备中…';
-  $('#lanCancelBtn').classList.remove('hidden');
-  $('#lanResult').classList.add('hidden');
-  $('#lanBar').classList.remove('hidden');
-  $('#lanBarTxt').classList.remove('hidden');
-
-  let created = null;
+/* ---------------- 创建连接 ---------------- */
+$('#lanCreateBtn').onclick = async () => {
+  const btn = $('#lanCreateBtn');
+  btn.disabled = true; btn.textContent = '创建中…';
   try {
-    // 1) 建传输记录，拿配对码
-    btn.textContent = '创建传输…';
-    created = await api('/api/lan/create', {
-      method: 'POST',
-      body: JSON.stringify({
-        name: lanFile.name,
-        size: lanFile.size,
-        mime: lanFile.type || 'application/octet-stream'
-      })
-    });
-    lanCurrent = created;
-
-    // 2) 上传文件内容（带进度）
-    btn.textContent = '上传中…';
-    await uploadLanFile(lanFile, created.id);
-
-    // 3) 展示二维码与配对码
-    btn.textContent = '生成配对码';
-    await showLanResult(created);
-    toast('传输已就绪，让对方扫码或输入配对码', 'ok');
-    loadLanList();
+    const d = await api('/api/lan/room/create', { method: 'POST', body: '{}' });
+    enterLanRoom(d);
+    toast('连接已创建，把连接码给对方', 'ok');
   } catch (e) {
-    toast('传输失败：' + e.message, 'error');
-    // 创建成功但上传失败：把记录删掉，别留垃圾
-    if (created && created.id) {
-      api('/api/lan/' + created.id, { method: 'DELETE' }).catch(() => {});
-    }
-    lanCurrent = null;
-    $('#lanBarTxt').textContent = '传输失败：' + e.message;
+    toast('创建失败：' + e.message, 'error');
   } finally {
-    lanBusy = false;
-    btn.disabled = false; btn.textContent = '生成配对码';
-    $('#lanCancelBtn').classList.add('hidden');
+    btn.disabled = false; btn.textContent = '创建连接';
   }
 };
 
-// 带进度的文件上传（XHR，因为 fetch 读不到上传进度）
-function uploadLanFile(file, id){
+/* ---------------- 加入连接 ---------------- */
+$('#lanJoinCode').oninput = e => {
+  e.target.value = e.target.value.replace(/\D/g, '').slice(0, 6);
+};
+$('#lanJoinCode').onkeydown = e => {
+  if (e.key === 'Enter') $('#lanJoinBtn').click();
+};
+$('#lanJoinCode').onpaste = e => {
+  e.preventDefault();
+  const t = (e.clipboardData.getData('text') || '').replace(/\D/g, '').slice(0, 6);
+  e.target.value = t;
+  if (t.length === 6) $('#lanJoinBtn').click();
+};
+
+$('#lanJoinBtn').onclick = async () => {
+  const code = ($('#lanJoinCode').value || '').replace(/\D/g, '');
+  if (code.length !== 6) return toast('请输入 6 位连接码', 'error');
+  const btn = $('#lanJoinBtn');
+  btn.disabled = true; btn.textContent = '加入中…';
+  try {
+    const d = await api('/api/lan/room/join', { method: 'POST', body: JSON.stringify({ code }) });
+    enterLanRoom(d);
+    toast('已加入连接', 'ok');
+  } catch (e) {
+    toast(e.message, 'error');
+  } finally {
+    btn.disabled = false; btn.textContent = '加入连接';
+  }
+};
+
+/* ---------------- 进入 / 退出会话视图 ---------------- */
+function enterLanRoom(d) {
+  lanRoom = d;
+  lanPeerWas = false;
+  lanQrLoaded = false;
+  lanSeen = new Set((d.items || []).map(i => i.id));
+  $('#lanTabs').classList.add('hidden');
+  $('#lanJoinView').classList.add('hidden');
+  $('#lanCreateView').classList.add('hidden');
+  $('#lanSession').classList.remove('hidden');
+  $('#lanSessCode').textContent = d.code;
+  renderLanRoom(d, true);
+  startLanPoll();
+}
+
+function exitLanSession() {
+  stopLanPoll();
+  lanRoom = null; lanPeerWas = false; lanQrLoaded = false;
+  lanSeen = new Set(); lanSendQueue = [];
+  $('#lanSession').classList.add('hidden');
+  $('#lanSessFiles').innerHTML = '';
+  $('#lanSessBar').classList.add('hidden');
+  $('#lanSessBar i').style.width = '0%';
+  $('#lanSessTxt').textContent = '';
+  $('#lanJoinCode').value = '';
+  $('#lanTabs').classList.remove('hidden');
+  $('#lanCreateView').classList.add('hidden');
+  $('#lanJoinView').classList.remove('hidden');
+  [...document.querySelectorAll('.lan-tab')].forEach(x => x.classList.toggle('active', x.dataset.tab === 'join'));
+  $('#lanStage').innerHTML = '<div class="lan-stage-empty">当前暂无活动连接，请点击下方按钮创建连接</div>';
+}
+
+/* ---------------- 渲染 ---------------- */
+function renderLanRoom(d, isFirst) {
+  const others = (d.members || []).filter(m => !m.self);
+  const online = others.filter(m => m.online);
+  const peer = $('#lanPeer');
+
+  if (online.length) {
+    peer.classList.add('on');
+    $('#lanPeerTxt').textContent = '已连接 · 对方在线（' + online.map(m => m.username).join('、') + '）';
+    $('#lanSessQrWrap').classList.add('hidden');
+    if (!lanPeerWas && !isFirst) toast('对方已加入，可以开始互传了', 'ok');
+    lanPeerWas = true;
+  } else {
+    peer.classList.remove('on');
+    $('#lanPeerTxt').textContent = '等待对方加入… 把连接码或二维码给对方';
+    $('#lanSessQrWrap').classList.remove('hidden');
+    lanPeerWas = false;
+    loadLanQr();
+  }
+
+  renderLanFiles(d.items || [], isFirst);
+}
+
+function renderLanFiles(items, isFirst) {
+  const box = $('#lanSessFiles');
+  if (!items.length) {
+    box.innerHTML = '<div class="lan-empty">还没有文件。把文件拖到下方区域发过去。</div>';
+    return;
+  }
+  box.innerHTML = '';
+  // 新的在上面
+  for (const t of items.slice().reverse()) {
+    const ready = t.status === 'ready';
+    const isNew = !lanSeen.has(t.id);
+    lanSeen.add(t.id);
+
+    const el = document.createElement('div');
+    el.className = 'lan-item';
+    el.innerHTML =
+      '<span class="ico">' + (/\.(zip|rar|7z|tar|gz)$/i.test(t.name) ? '📦' : '📄') + '</span>' +
+      '<div class="meta">' +
+        '<div class="nm" title="' + esc(t.name) + '">' + esc(t.name) + '</div>' +
+        '<div class="sub">' +
+          '<span><i class="lan-dot ' + (ready ? 'ready' : 'wait') + '"></i>' +
+            (t.self
+              ? (ready ? '已送达' : '发送中')
+              : (esc(t.fromName) + ' 发来')) + '</span>' +
+          '<span>' + esc(fmtSize(t.size)) + '</span>' +
+          (ready ? '' : '<span>' + Math.round((t.received / t.size) * 100) + '%</span>') +
+        '</div>' +
+      '</div>' +
+      '<div class="acts"></div>';
+
+    const acts = el.querySelector('.acts');
+    if (ready && !t.self) {
+      const b = document.createElement('button');
+      b.className = 'btn sm';
+      b.textContent = '保存';
+      b.onclick = () => downloadLanItem(t.id, b);
+      acts.appendChild(b);
+      if (isNew && !isFirst) toast('收到文件：' + t.name, 'ok');
+    }
+    box.appendChild(el);
+  }
+}
+
+function downloadLanItem(itemId, btn) {
+  const a = document.createElement('a');
+  a.href = API_BASE + '/api/lan/room/' + encodeURIComponent(lanRoom.code) +
+           '/item/' + encodeURIComponent(itemId) + '/download';
+  a.download = '';
+  document.body.appendChild(a);
+  a.click();
+  a.remove();
+  btn.textContent = '下载中…';
+  setTimeout(() => { btn.textContent = '保存'; }, 1500);
+}
+
+/* ---------------- 二维码 ---------------- */
+async function loadLanQr() {
+  if (lanQrLoaded || !lanRoom) return;
+  lanQrLoaded = true;
+  const box = $('#lanSessQrBox');
+  try {
+    const res = await fetch(API_BASE + '/api/lan/room/' + encodeURIComponent(lanRoom.code) + '/qr', {
+      credentials: 'include', cache: 'no-store'
+    });
+    if (!res.ok) throw new Error('二维码加载失败');
+    box.innerHTML = await res.text();
+    const svg = box.querySelector('svg');
+    if (svg) {
+      svg.removeAttribute('width');
+      svg.removeAttribute('height');
+      svg.style.width = '100%';
+      svg.style.height = 'auto';
+    }
+  } catch (_) {
+    box.innerHTML = '<div style="font-size:11px;color:#888;padding:10px;text-align:center">二维码不可用</div>';
+  }
+}
+
+/* ---------------- 轮询 ---------------- */
+function startLanPoll() {
+  stopLanPoll();
+  lanPollTimer = setInterval(() => {
+    if (!document.hidden && lanRoom) pollLanRoom();
+  }, 1500);
+  pollLanRoom();
+}
+function stopLanPoll() {
+  if (lanPollTimer) { clearInterval(lanPollTimer); lanPollTimer = null; }
+}
+
+async function pollLanRoom() {
+  if (lanPolling || !lanRoom) return;
+  lanPolling = true;
+  const code = lanRoom.code;
+  try {
+    const d = await api('/api/lan/room/' + encodeURIComponent(code) + '/poll');
+    if (!lanRoom || lanRoom.code !== code) return;   // 轮询途中用户已断开
+    lanRoom = d;
+    renderLanRoom(d);
+  } catch (e) {
+    if (e.status === 404 || e.status === 403) {
+      toast(e.status === 404 ? '连接已关闭' : '你已不在该连接中', 'error');
+      exitLanSession();
+    }
+    // 其他错误（网络抖动）留给下一轮，不打断会话
+  } finally {
+    lanPolling = false;
+  }
+}
+
+// 切回页面时立刻补一次（后台标签页的定时器会被浏览器降频）
+document.addEventListener('visibilitychange', () => {
+  if (!document.hidden && lanRoom) pollLanRoom();
+});
+
+/* ---------------- 断开连接 ---------------- */
+$('#lanSessCopy').onclick = () => {
+  if (lanRoom) copyText(lanRoom.code, '连接码已复制');
+};
+
+$('#lanSessLeave').onclick = async () => {
+  if (!lanRoom) return;
+  if (!confirm('断开后本连接内已传的文件会被清除，确定断开？')) return;
+  const code = lanRoom.code;
+  try { await api('/api/lan/room/' + encodeURIComponent(code) + '/leave', { method: 'POST' }); } catch (_) {}
+  exitLanSession();
+  toast('已断开连接', 'ok');
+};
+
+/* ---------------- 发送文件 ---------------- */
+$('#lanSessDrop').onclick = () => $('#lanSessInput').click();
+
+$('#lanSessInput').onchange = e => {
+  const files = [...e.target.files];
+  e.target.value = '';
+  if (files.length) enqueueLanFiles(files);
+};
+
+['dragenter', 'dragover'].forEach(ev => {
+  $('#lanSessDrop').addEventListener(ev, e => {
+    e.preventDefault();
+    $('#lanSessDrop').classList.add('over');
+  });
+});
+['dragleave', 'drop'].forEach(ev => {
+  $('#lanSessDrop').addEventListener(ev, e => {
+    e.preventDefault();
+    $('#lanSessDrop').classList.remove('over');
+  });
+});
+$('#lanSessDrop').addEventListener('drop', e => {
+  const files = [...((e.dataTransfer && e.dataTransfer.files) || [])];
+  if (files.length) enqueueLanFiles(files);
+});
+
+function enqueueLanFiles(files) {
+  for (const f of files) {
+    if (!f.size) { toast(f.name + ' 是空文件，已跳过', 'error'); continue; }
+    if (f.size > LAN_MAX_SIZE) { toast(f.name + ' 超过 4 GB，已跳过', 'error'); continue; }
+    lanSendQueue.push(f);
+  }
+  pumpLanQueue();
+}
+
+async function pumpLanQueue() {
+  if (lanSending) return;
+  lanSending = true;
+  while (lanSendQueue.length) {
+    const f = lanSendQueue.shift();
+    try {
+      await sendLanFile(f);
+    } catch (e) {
+      toast('发送失败：' + f.name + '（' + e.message + '）', 'error');
+      pollLanRoom();
+    }
+  }
+  lanSending = false;
+  $('#lanSessBar').classList.add('hidden');
+}
+
+async function sendLanFile(file) {
+  if (!lanRoom) throw new Error('连接已关闭');
+  const code = lanRoom.code;
+
+  const meta = await api('/api/lan/room/' + encodeURIComponent(code) + '/item', {
+    method: 'POST',
+    body: JSON.stringify({
+      name: file.name,
+      size: file.size,
+      mime: file.type || 'application/octet-stream'
+    })
+  });
+
+  $('#lanSessBar').classList.remove('hidden');
+  $('#lanSessBar i').style.width = '0%';
+  $('#lanSessTxt').textContent = '发送中 · ' + file.name;
+
+  let offset = 0;
+  let retries = 0;
+  while (offset < file.size) {
+    if (!lanRoom) throw new Error('连接已关闭');
+    const blob = file.slice(offset, Math.min(offset + LAN_CHUNK, file.size));
+    try {
+      const r = await putLanChunk(code, meta.itemId, offset, blob, file.size, file.name);
+      offset = (r && typeof r.received === 'number') ? r.received : offset + blob.size;
+      retries = 0;
+    } catch (e) {
+      // 服务端回报了权威进度：按它校正后继续（隧道抖动后不会重传整片）
+      if (typeof e.received === 'number' && e.received > offset) {
+        offset = e.received;
+        retries = 0;
+        continue;
+      }
+      if (++retries > 6) throw e;
+      await new Promise(r => setTimeout(r, e.status === 503 ? 1200 : 700));
+    }
+  }
+
+  await api('/api/lan/room/' + encodeURIComponent(code) +
+            '/item/' + encodeURIComponent(meta.itemId) + '/finish', { method: 'POST' });
+
+  $('#lanSessBar i').style.width = '100%';
+  $('#lanSessTxt').textContent = '已发送 · ' + file.name;
+  pollLanRoom();
+}
+
+function putLanChunk(code, itemId, offset, blob, totalSize, name) {
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
-    xhr.open('PUT', API_BASE + '/api/lan/upload/' + encodeURIComponent(id));
-    xhr.setRequestHeader('Content-Type', file.type || 'application/octet-stream');
+    xhr.open('PUT', API_BASE + '/api/lan/room/' + encodeURIComponent(code) +
+                     '/item/' + encodeURIComponent(itemId) + '/chunk?offset=' + offset);
+    xhr.setRequestHeader('Content-Type', 'application/octet-stream');
     if (csrfToken) xhr.setRequestHeader('X-CSRF-Token', csrfToken);
     xhr.withCredentials = true;
 
     xhr.upload.onprogress = e => {
       if (!e.lengthComputable) return;
-      const pct = Math.round(e.loaded / e.total * 100);
-      $('#lanBar i').style.width = pct + '%';
-      $('#lanBarTxt').textContent = '上传中 ' + pct + '% · ' +
-        fmtSize(e.loaded) + ' / ' + fmtSize(e.total);
+      const done = offset + e.loaded;
+      const pct = Math.min(100, Math.round(done / totalSize * 100));
+      $('#lanSessBar i').style.width = pct + '%';
+      $('#lanSessTxt').textContent = '发送中 ' + pct + '% · ' +
+        fmtSize(done) + ' / ' + fmtSize(totalSize) + ' · ' + name;
     };
     xhr.onload = () => {
-      let data = null;
-      try { data = JSON.parse(xhr.responseText); } catch (_) {}
-      if (xhr.status >= 200 && xhr.status < 300) {
-        $('#lanBar i').style.width = '100%';
-        $('#lanBarTxt').textContent = '上传完成';
-        resolve(data);
-      } else {
-        reject(new Error((data && data.error) || ('上传失败（' + xhr.status + '）')));
-      }
+      let d = null;
+      try { d = JSON.parse(xhr.responseText); } catch (_) {}
+      if (xhr.status >= 200 && xhr.status < 300) return resolve(d || {});
+      const err = new Error((d && d.error) || ('上传失败（' + xhr.status + '）'));
+      err.status = xhr.status;
+      if (d && typeof d.received === 'number') err.received = d.received;
+      reject(err);
     };
-    xhr.onerror = () => reject(new Error('网络错误，上传中断'));
-    xhr.onabort = () => reject(new Error('已取消'));
-    xhr.send(file);
+    xhr.onerror = () => reject(Object.assign(new Error('网络中断'), { status: 0 }));
+    xhr.onabort = () => reject(Object.assign(new Error('已取消'), { status: 0 }));
+    xhr.send(blob);
   });
 }
 
-// ---- 展示二维码与配对码 ----
-async function showLanResult(created){
-  $('#lanCode').textContent = created.code;
-  // 二维码由服务端生成（内网渲染，不依赖外网 CDN，手机扫码才扫得出来）
-  const box = $('#lanQrBox');
-  box.innerHTML = '';
-  try {
-    const res = await fetch(API_BASE + '/api/lan/qr/' + encodeURIComponent(created.code), {
-      credentials: 'include', cache: 'no-store'
-    });
-    if (!res.ok) throw new Error('二维码生成失败');
-    const svg = await res.text();
-    box.innerHTML = svg;
-    const svgEl = box.querySelector('svg');
-    if (svgEl) {
-      svgEl.removeAttribute('width');
-      svgEl.removeAttribute('height');
-      svgEl.style.width = '100%';
-      svgEl.style.maxWidth = '210px';
-      svgEl.style.height = 'auto';
-    }
-  } catch (e) {
-    box.innerHTML = '<div style="font-size:12px;color:var(--ink-3);padding:20px">二维码生成失败，可让对方手动输入配对码</div>';
-  }
-  // 接收地址：优先用局域网地址（手机在内网要能连上）
-  const lanUrls = created.lanUrls || [];
-  const base = lanUrls[0] || '';
-  $('#lanQrUrl').textContent = base ? base + '/lan/' + created.code : '';
-  $('#lanResult').classList.remove('hidden');
-}
-
-$('#lanCopyCode').onclick = () => {
-  if (!lanCurrent) return;
-  copyText(lanCurrent.code, '配对码已复制');
-};
-
-$('#lanCopyUrl').onclick = () => {
-  if (!lanCurrent) return;
-  const lanUrls = lanCurrent.lanUrls || [];
-  const base = lanUrls[0] || '';
-  copyText(base + '/lan/' + lanCurrent.code, '接收链接已复制');
-};
-
-function copyText(text, msg){
-  if (!text) return toast('没有可复制的内容', 'error');
-  if (navigator.clipboard && window.isSecureContext) {
-    navigator.clipboard.writeText(text)
-      .then(() => toast(msg, 'ok'))
-      .catch(() => fallbackCopy(text, msg));
-  } else {
-    fallbackCopy(text, msg);
-  }
-}
-
-function fallbackCopy(text, msg){
-  const ta = document.createElement('textarea');
-  ta.value = text;
-  ta.style.cssText = 'position:fixed;opacity:0;pointer-events:none';
-  document.body.appendChild(ta);
-  ta.select();
-  try {
-    document.execCommand('copy');
-    toast(msg, 'ok');
-  } catch (_) {
-    toast('复制失败，请手动记下：' + text, 'error');
-  }
-  ta.remove();
-}
-
-// ---- 取消传输 ----
-$('#lanCancelBtn').onclick = async () => {
-  if (!lanCurrent) return;
-  const id = lanCurrent.id;
-  lanCurrent = null;
-  try {
-    await api('/api/lan/' + id, { method: 'DELETE' });
-    toast('已取消传输', 'ok');
-    $('#lanResult').classList.add('hidden');
-    loadLanList();
-  } catch (e) {
-    toast('取消失败：' + e.message, 'error');
-  }
-};
-
-// ---- 我的传输列表 ----
-async function loadLanList(){
-  if (!me) return;
-  let list = [];
-  try {
-    const d = await api('/api/lan/list');
-    list = (d && d.transfers) || [];
-  } catch (e) {
-    $('#lanList').innerHTML = '<div class="lan-empty">加载失败：' + esc(e.message) + '</div>';
-    return;
-  }
-  const box = $('#lanList');
-  if (!list.length) {
-    box.innerHTML = '<div class="lan-empty">还没有传输记录。选一个文件开始吧。</div>';
-    return;
-  }
-  box.innerHTML = '';
-  for (const t of list) {
-    const expired = new Date(t.expiresAt).getTime() < Date.now();
-    const ready = t.status === 'done' && !expired;
-    const dot = ready ? 'ready' : (expired ? 'expired' : 'wait');
-    const stateText = expired ? '已过期' : (ready ? '等待接收' : '上传中');
-
-    const el = document.createElement('div');
-    el.className = 'lan-item';
-    el.innerHTML =
-      '<span class="ico">' + (/zip|rar|7z/i.test(t.name) ? '📦' : '📄') + '</span>' +
-      '<div class="meta">' +
-        '<div class="nm" title="' + esc(t.name) + '">' + esc(t.name) + '</div>' +
-        '<div class="sub">' +
-          '<span><i class="lan-dot ' + dot + '"></i>' + stateText + '</span>' +
-          '<span>' + esc(fmtSize(t.size)) + '</span>' +
-          '<span class="code">' + esc(t.code) + '</span>' +
-          (t.downloads ? '<span>已取 ' + t.downloads + ' 次</span>' : '') +
-        '</div>' +
-      '</div>' +
-      '<div class="acts">' +
-        '<button class="btn sm" data-act="qr">二维码</button>' +
-        '<button class="btn sm" data-act="del">删除</button>' +
-      '</div>';
-
-    el.querySelector('[data-act="qr"]').onclick = async () => {
-      lanCurrent = t;
-      await showLanResult(t);
-      $('#lanResult').scrollIntoView({ behavior: 'smooth', block: 'center' });
-    };
-    el.querySelector('[data-act="del"]').onclick = async () => {
-      try {
-        await api('/api/lan/' + t.id, { method: 'DELETE' });
-        toast('已删除', 'ok');
-        loadLanList();
-      } catch (e) {
-        toast('删除失败：' + e.message, 'error');
-      }
-    };
-    box.appendChild(el);
-  }
-}
-
-$('#lanRefreshBtn').onclick = loadLanList;
 
 /* ---------------- 启动 ---------------- */
 // 本地 file:// 打开的页面会被浏览器 CORS 拦截所有响应（服务端照常发送但页面读不到），

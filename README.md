@@ -73,7 +73,7 @@
 `GET /api/drive/import/scan` 扫描网盘目录，把「磁盘上有、元数据没有」的孤儿文件列出来，
 经确认后 `POST /api/drive/import` 登记入库；同时清理「元数据有、磁盘没了」的幽灵登记。
 
-## 六、局域网传输
+## 六、局域网传输（一次性取件）
 
 主界面里的「📡 局域网传输」卡片：选文件 → 上传 → 得到 **6 位配对码 + 二维码**，同一 WiFi 下的设备扫码即可取走。
 **创建与接收都需要登录**；卡片对所有已登录用户开放（不限所有者）。
@@ -96,3 +96,29 @@ DELETE /api/lan/:id           → 取消 / 删除
 - 服务端会**过滤虚拟网卡**（VMware / VirtualBox / Hyper-V 等）并给真实网卡打分排序，二维码取最优地址 —— 虚拟网卡的 IP 手机是连不上的。
 - 配对码 6 位随机数字，有效期 2 小时，到期服务端自动删文件。
 - `lan.html` 接收页是独立页面：6 格配对码输入框（支持粘贴自动填充）、文件名/大小/倒计时展示、下载进度条。
+
+## 七、局域网互传（双人连接，双向）
+
+上面那套是「一方发、一方取」，单向。两台电脑之间更常见的是**互发**，所以主界面卡片改成了会话式：
+「加入连接 / 创建连接」两个页签 —— 一方创建拿到 6 位连接码，另一方输入码加入，建立后**双方都能发、都能收**。
+
+```
+POST /api/lan/room/create              → { code, members, items, lanUrls }
+POST /api/lan/room/join                → { code } 加入（满员 2 人）
+GET  /api/lan/room/:code/poll          → 成员在线状态 + 文件列表（1.5s 轮询，兼心跳）
+POST /api/lan/room/:code/leave         → 离开（创建者离开即关闭会话）
+POST /api/lan/room/:code/item          → 创建文件条目 { name, size, mime }
+PUT  /api/lan/room/:code/item/:id/chunk?offset=  → 分片上传（8MB/片，raw body）
+POST /api/lan/room/:code/item/:id/finish
+GET  /api/lan/room/:code/item/:id/download
+GET  /api/lan/room/:code/qr            → 会话二维码 SVG
+```
+
+三个要点：
+
+- **成员按浏览器会话识别，不按用户名**。同一个账号在两台电脑登录时，按用户名判断会被当成同一个人，永远「等不到对方」。
+- **不用 WebSocket**。隧道会缓冲/掐断长连接，1.5 秒短轮询穿越隧道反而更稳；延迟对传文件完全够。
+- **分片而不是整块 PUT**。整块上传在隧道下极易被截断，4GB 文件一崩全废；分片带写锁与权威进度回报，断了能续。
+
+`room.html` 是会话页（桌面与手机同一套布局）：连接码 + 二维码、在线状态、文件列表（对方发来的带「保存」）、拖拽发送区与进度条。
+
