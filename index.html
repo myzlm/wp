@@ -230,6 +230,36 @@ body{transition:background-color .25s, color .25s}
 }
 .theme-btn:hover{border-color:var(--btn-hover-border);transform:rotate(14deg)}
 
+/* ---------- 局域网直连指示 ---------- */
+.net-wrap{position:relative;display:flex;align-items:center}
+.net-badge{
+  display:inline-flex;align-items:center;gap:5px;
+  background:var(--panel);border:1px solid var(--line);border-radius:999px;
+  padding:6px 13px;font-size:12.5px;color:var(--ink-2);cursor:pointer;
+  box-shadow:0 1px 2px rgba(30,25,15,.03);white-space:nowrap;
+  text-decoration:none;transition:border-color .18s,color .18s;
+}
+.net-badge:hover{border-color:var(--btn-hover-border);color:var(--ink)}
+.net-badge.lan{
+  color:var(--ok);border-color:var(--ok-border);background:var(--ok-bg);cursor:default;
+}
+.net-badge.lan:hover{color:var(--ok)}
+.net-menu{
+  position:absolute;top:calc(100% + 8px);right:0;z-index:60;
+  width:280px;max-width:78vw;padding:13px 14px;
+  background:var(--panel);border:1px solid var(--line);border-radius:12px;
+  box-shadow:var(--shadow);
+}
+.net-menu-title{font-size:12.5px;color:var(--ink-2);margin-bottom:9px}
+.net-menu-list{display:flex;flex-direction:column;gap:7px;margin-bottom:11px}
+.net-menu-list a{
+  display:block;padding:8px 10px;border:1px solid var(--line);border-radius:9px;
+  font-size:12.5px;color:var(--accent);text-decoration:none;word-break:break-all;
+  font-family:ui-monospace,SFMono-Regular,Menlo,monospace;
+}
+.net-menu-list a:hover{border-color:var(--accent-2);background:var(--tag-bg)}
+.net-menu-note{font-size:11.5px;color:var(--ink-3);line-height:1.65;margin-bottom:10px}
+
 @media (max-width:620px){
   .card{padding:19px 16px}
   .file{flex-wrap:wrap}
@@ -263,6 +293,15 @@ body{transition:background-color .25s, color .25s}
     </div>
   </div>
   <div class="user-area">
+    <div class="net-wrap">
+      <a id="netBadge" class="net-badge" href="#" title="连接方式">🌐 检测中</a>
+      <div id="netMenu" class="net-menu hidden">
+        <div class="net-menu-title">局域网直连</div>
+        <div class="net-menu-note">点开下面的地址直接进入内网页面。上传下载走内网直连，不受隧道缓冲与限速影响，速度快很多。</div>
+        <div class="net-menu-list" id="netList"></div>
+        <button class="btn sm block" id="netClose">关闭</button>
+      </div>
+    </div>
     <button class="theme-btn" id="themeBtn" title="切换深色 / 浅色模式">🌙</button>
     <span id="userArea"></span>
   </div>
@@ -372,11 +411,33 @@ body{transition:background-color .25s, color .25s}
 
 <script>
 /* ============================================================
-   配置
-   —— 前后端分离部署（本页在别的域名）：填后端完整地址
-   —— 同源部署（本页放在后端同目录、由 server.js 提供）：改成 ''
+   后端地址
+   —— 隧道（对外访问）：走 Serveo，跨网络可用，但会缓冲整个请求体，弱网下很慢
+   —— 局域网直连：页面与 API 同源，走内网地址，千兆直传，不受隧道影响
+   优先级：URL 参数 ?api= > localStorage 记忆 > 自动判定（同源即直连）
    ============================================================ */
-const API_BASE = 'https://myzlm.serveousercontent.com';
+const TUNNEL_API = 'https://myzlm.serveousercontent.com';
+
+function resolveApiBase(){
+  try {
+    const q = new URLSearchParams(location.search).get('api');
+    if (q) return q.replace(/\/+$/, '');
+  } catch (_) {}
+  try {
+    const saved = localStorage.getItem('moyun_api_base');
+    if (saved) return saved.replace(/\/+$/, '');
+  } catch (_) {}
+  // 同源直连：主机名是 IP 或 localhost → 页面就是后端自己托管的
+  const h = location.hostname;
+  const sameOrigin = /^\d{1,3}(\.\d{1,3}){3}$/.test(h) || h === 'localhost' || h === '127.0.0.1';
+  return sameOrigin ? '' : TUNNEL_API;
+}
+
+let API_BASE = resolveApiBase();
+// 当前是否处于局域网直连模式
+let lanDirect = API_BASE === '';
+// 局域网直连的候选地址（探测到可用后会切过去）
+let lanCandidates = [];
 
 /* 单文件上限：10 GB，与后端 DRIVE_MAX_SIZE 保持一致 */
 const MAX_FILE_SIZE = 10 * 1024 * 1024 * 1024;
@@ -400,6 +461,94 @@ let myFiles = [];
     try { localStorage.setItem('moyun_theme', next); } catch (_) {}
     btn.textContent = icon();
   };
+})();
+
+/* ---------------- 局域网直连探测 ---------------- */
+// 隧道（Serveo）会缓冲整个 HTTP 请求体，弱网下 660KB 能传两分多钟，
+// 而同一局域网内直连是千兆。所以先探一下内网地址能不能通，通了就提示用户切过去。
+function pingBase(base, ms){
+  return new Promise((resolve) => {
+    let ctl = null;
+    try { ctl = new AbortController(); } catch (_) {}
+    const timer = setTimeout(() => { if (ctl) ctl.abort(); resolve(false); }, ms || 1800);
+    const opts = { credentials: 'include', cache: 'no-store' };
+    if (ctl) opts.signal = ctl.signal;
+    fetch(base + '/api/net/ping', opts)
+      .then(r => { clearTimeout(timer); resolve(!!r && r.ok); })
+      .catch(() => { clearTimeout(timer); resolve(false); });
+  });
+}
+
+// 返回可用的局域网直连地址（探测不到就返回 null）
+async function probeLan(){
+  if (API_BASE === '') return null;      // 已经是同源直连，无需探测
+  let info = null;
+  try {
+    const r = await fetch(API_BASE + '/api/net/lan-info', { credentials: 'include', cache: 'no-store' });
+    if (r.ok) info = await r.json();
+  } catch (_) { return null; }
+  if (!info || !Array.isArray(info.lan) || !info.lan.length) return null;
+  const bases = [];
+  for (const ip of info.lan) bases.push('http://' + ip.address + ':' + info.port);
+  for (const b of bases) {
+    if (await pingBase(b)) { lanCandidates = bases; return b; }
+  }
+  lanCandidates = bases;
+  return null;
+}
+
+function renderNetBadge(){
+  const el = $('#netBadge');
+  const menu = $('#netMenu');
+  if (!el) return;
+  if (lanDirect) {
+    el.className = 'net-badge lan';
+    el.textContent = '🌐 局域网直连';
+    el.title = '当前走内网直连，不受隧道影响';
+    el.removeAttribute('href');
+    el.onclick = null;
+  } else {
+    el.className = 'net-badge';
+    el.textContent = '🌐 隧道';
+    el.title = '当前走外网隧道，点击查看局域网直连地址';
+    el.setAttribute('href', '#');
+    el.onclick = (e) => {
+      e.preventDefault();
+      const open = menu.classList.toggle('hidden');
+      if (!open) renderLanList();
+    };
+  }
+}
+
+function renderLanList(){
+  const list = $('#netList');
+  if (!list) return;
+  list.innerHTML = '';
+  if (!lanCandidates.length) {
+    list.innerHTML = '<div class="net-menu-note">未检测到可用的局域网地址。</div>';
+    return;
+  }
+  for (const base of lanCandidates) {
+    const a = document.createElement('a');
+    a.href = base + '/wp/';
+    a.textContent = base + '/wp/';
+    a.target = '_blank';
+    a.rel = 'noopener';
+    list.appendChild(a);
+  }
+}
+
+// 关闭局域网菜单：按钮 + 点击外部
+(function(){
+  const close = () => { const m = $('#netMenu'); if (m) m.classList.add('hidden'); };
+  document.addEventListener('click', (e) => {
+    const wrap = document.querySelector('.net-wrap');
+    if (wrap && !wrap.contains(e.target)) close();
+  });
+  document.addEventListener('DOMContentLoaded', () => {
+    const btn = $('#netClose');
+    if (btn) btn.onclick = close;
+  });
 })();
 
 function esc(s){
@@ -482,6 +631,15 @@ async function init(){
     $('#fetchId').value = fid;
     setTimeout(() => $('#fetchPwd').focus(), 300);
   }
+
+  renderNetBadge();
+  // 后台探测局域网直连，不阻塞首屏
+  probeLan().then((base) => {
+    if (base) {
+      toast('检测到局域网直连可用：' + base + '，点右上角可切换', 'ok');
+    }
+    renderNetBadge();
+  });
 
   try {
     me = await api('/api/me');
@@ -671,7 +829,11 @@ function resetUploadUI(){
 }
 
 /* 单个分片：PUT raw body，服务器返回权威进度 */
-const CHUNK_STALL_MS = 20000;   // 20 秒没有任何字节进展视为链路停滞，主动放弃重试
+const CHUNK_STALL_MS = 45000;   // 45 秒没有任何字节进展视为链路停滞，主动放弃重试
+// 必须大于服务端看门狗（DRIVE_CHUNK_STALL_MS，默认 25s）——
+// 服务端先松手并回报"我已经收到多少"，客户端才能据此续传；
+// 反过来客户端先放弃，就永远拿不到这个权威进度（这正是之前"假失败"的成因）。
+const CHUNK_STALL_MS_MIN_SERVER = 25000;
 function uploadChunk(uploadId, offset, blob){
   return new Promise((resolve, reject) => {
     const xhr = new XMLHttpRequest();
@@ -694,7 +856,7 @@ function uploadChunk(uploadId, offset, blob){
       + '?uploadId=' + encodeURIComponent(uploadId)
       + '&offset=' + offset);
     xhr.withCredentials = true;
-    xhr.timeout = 90000; // 兜底超时（停滞看门狗 20 秒会更早触发）
+    xhr.timeout = 120000; // 兜底超时（服务端 25s 看门狗 + 隧道往返，会更早给出权威进度）
     if (csrfToken) xhr.setRequestHeader('X-CSRF-Token', csrfToken);
     xhr.setRequestHeader('Content-Type', 'application/octet-stream');
     if (xhr.upload) xhr.upload.onprogress = () => { lastProg = Date.now(); };
@@ -726,6 +888,48 @@ function uploadChunk(uploadId, offset, blob){
     });
     xhr.send(blob);
   });
+}
+
+/* 打捞：上传失败后向服务端对齐真实进度
+   返回 'done' 表示服务端已经收齐并转正成功（本次"失败"其实是假失败）；
+   返回 'partial' 表示已对齐到某个进度，可续传；null 表示对不上。 */
+async function rescueUpload(job){
+  if (!job || !job.uploadId || !job.file) return null;
+  try {
+    const info = await api('/api/drive/up/init', {
+      method: 'POST',
+      body: JSON.stringify({
+        name: job.file.name,
+        size: job.file.size,
+        mime: job.file.type || '',
+        password: job.pwd,
+        note: job.note,
+        uploadId: job.uploadId
+      })
+    });
+    const got = (info && typeof info.received === 'number') ? info.received : 0;
+    if (!got) return null;
+
+    if (got >= job.file.size) {
+      // 服务端已经收齐了！直接转正 —— 这次"失败"其实是假失败
+      const done = await api('/api/drive/up/complete', {
+        method: 'POST',
+        body: JSON.stringify({ uploadId: job.uploadId })
+      });
+      toast('上传成功：' + done.name + '（' + fmtSize(done.size) + '）', 'ok');
+      uploadJob = null;
+      $('#uploadPwd').value = '';
+      $('#uploadNote').value = '';
+      $('#clearPick').click();
+      $('#progressBar').classList.add('hidden');
+      $('#progressTxt').classList.add('hidden');
+      loadFiles();
+      resetUploadUI();
+      return 'done';
+    }
+    job.offset = got;
+    return 'partial';
+  } catch (_) { return null; }
 }
 
 async function runUpload(job){
@@ -776,17 +980,34 @@ async function runUpload(job){
         } catch (e) {
           if (e.cancelled) throw e;
           lastErr = e;
-          // 偏移不连续：以服务器权威进度校正后续传
-          if (e.status === 409 && e.data && typeof e.data.received === 'number') {
-            // 服务器进度恰好等于本地偏移时校正无意义，会无限重传同一片——超过 3 次放弃
-            if (e.data.received === job.offset) {
-              if (++stall409 >= 3) throw new Error('服务器进度无变化，请稍后点"继续上传"重试');
-            } else {
+
+          // ============================================================
+          //  【核心修复】以服务端回报的权威进度为准
+          //  之前只在 409 分支读 e.data.received，503（写锁占用）分支完全忽略。
+          //  于是：服务端还锁着上一个请求 → 回 503 → 客户端拿着过期的 offset
+          //  反复重传 → 重试耗尽判失败；而服务端其实早已把数据完整写完了。
+          //  现在 409 / 499 / 503 都带 received，一律按它校正偏移。
+          // ============================================================
+          const srv = (e.data && typeof e.data.received === 'number') ? e.data.received : null;
+          if (srv !== null) {
+            if (srv > job.offset) {
+              // 服务端进度领先：直接从它停下的位置续传，不重传已收到的字节
+              job.offset = srv;
+              received = srv;
+              chunksDone++;
+              smooth++;
               stall409 = 0;
+              break;
             }
-            received = e.data.received;
-            break;
+            if (srv === job.offset) {
+              // 服务器进度与本地一致：校正无意义，会无限重传同一片——超过 3 次放弃
+              if (e.status === 409 && ++stall409 >= 3) {
+                throw new Error('服务器进度无变化，请稍后点"继续上传"重试');
+              }
+              if (e.status !== 409) stall409 = 0;
+            }
           }
+
           // 会话失效（服务器重启等）：自动重新初始化一次
           if (e.status === 404) {
             if (!job.reinited) {
@@ -855,6 +1076,16 @@ async function runUpload(job){
       $('#progressTxt').classList.add('hidden');
       resetUploadUI();
     } else {
+      // ============================================================
+      //  【打捞】先问服务端"你到底收到多少"
+      //  弱网/隧道抖动下，最常见的情形是：客户端这边的请求断了，
+      //  但服务端那个请求其实已经把整个文件写完了，只是响应没回来。
+      //  之前这里直接判失败，用户白等一场还得重传——实测 660KB 的文件
+      //  服务端 12:59 写完，客户端 12:57 就报了失败。
+      //  这里对齐一次真实进度：收齐了就直接转正，没齐就续传。
+      // ============================================================
+      const rescued = await rescueUpload(job);
+      if (rescued === 'done') return;
       // 失败但保留进度：可断点续传
       toast('上传中断：' + e.message + '，点"继续上传"可从断点恢复', 'error');
       $('#progressTxt').textContent = '已中断 · 已传 '
